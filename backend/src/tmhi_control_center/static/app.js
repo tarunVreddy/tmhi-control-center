@@ -4951,9 +4951,7 @@ async function requestReboot() {
     });
     await refreshGatewayAndEvents();
     renderAll();
-    return state.status?.dry_run
-      ? "Dry run recorded. No live reboot was sent."
-      : "Gateway reboot request sent.";
+    return "Gateway reboot request sent.";
   });
 }
 
@@ -5053,7 +5051,7 @@ function updateControlState() {
   els.downloadSnapshotButton.disabled = busy;
   els.saveAdvancedModemButton.disabled =
     busy || (advancedEnabled && !els.advancedModemAcknowledge.checked);
-  els.rebootButton.disabled = busy || (!configured && !state.config?.dry_run);
+  els.rebootButton.disabled = busy || !configured;
   els.gatewayPassword.disabled = busy;
   els.rememberPassword.disabled = busy;
   els.wifiSsid.disabled = busy || !configured;

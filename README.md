@@ -322,6 +322,10 @@ The watchdog checks internet connectivity with multiple probes and records the
 results. Reboot actions are guarded by grace periods, cooldowns, daily reboot
 limits, and `DRY_RUN`.
 
+`DRY_RUN` applies only to the watchdog's automatic reboots. The dashboard's
+Reboot button and `reboot --yes` always send a live reboot request, still
+subject to the cooldown and daily limit unless forced.
+
 Keep `DRY_RUN=true` until gateway login and reboot behavior have been tested.
 
 ## Diagnostic Commands
