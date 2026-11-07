@@ -270,7 +270,9 @@ class Watchdog:
                 )
             return
 
-        await self._perform_reboot(now, source="automatic", force=False)
+        await self._perform_reboot(
+            now, source="automatic", force=False, dry_run=self.settings.dry_run
+        )
 
     async def _diagnose_outage(self) -> dict[str, Any] | None:
         if self.outage_diagnoser is None:
@@ -295,6 +297,13 @@ class Watchdog:
         self.state.gateway_error = detection.error
 
     async def manual_reboot(self, *, force: bool = False) -> dict[str, Any]:
+        """Reboot the gateway now, on request.
+
+        Dry Run governs only the watchdog's automatic reboots, so this always
+        sends a live reboot. The cooldown and 24h cap still apply unless forced.
+        """
+        if not self.settings.gateway_password:
+            raise RuntimeError("Save the gateway admin password before rebooting")
         async with self._cycle_lock:
             now = utc_now()
             if not force:
@@ -311,7 +320,9 @@ class Watchdog:
             reachable = await self.gateway.is_reachable()
             if not reachable:
                 raise RuntimeError("Gateway local API is not reachable")
-            await self._perform_reboot(now, source="manual", force=force)
+            await self._perform_reboot(
+                now, source="manual", force=force, dry_run=False, raise_on_failure=True
+            )
             return await self.status_snapshot()
 
     async def test_gateway_login(self) -> dict[str, Any]:
@@ -328,9 +339,15 @@ class Watchdog:
         return {"reachable": True, "authenticated": True}
 
     async def _perform_reboot(
-        self, now: datetime, *, source: str, force: bool
+        self,
+        now: datetime,
+        *,
+        source: str,
+        force: bool,
+        dry_run: bool,
+        raise_on_failure: bool = False,
     ) -> None:
-        if self.settings.dry_run:
+        if dry_run:
             await self.store.record(
                 "reboot_dry_run",
                 "Dry run: gateway reboot would have been requested",
@@ -358,6 +375,8 @@ class Watchdog:
                 timestamp=now,
             )
             logger.exception("Gateway reboot request failed")
+            if raise_on_failure:
+                raise
             return
 
         kind = "reboot_uncertain" if result.uncertain else "reboot_requested"

@@ -52,9 +52,7 @@ async def _run() -> int:
             if not args.yes:
                 print("Refusing to reboot without --yes", file=sys.stderr)
                 return 2
-            if settings.dry_run:
-                print("DRY_RUN=true: no reboot request was sent")
-                return 0
+            # DRY_RUN governs only the watchdog's automatic reboots.
             result = await gateway.reboot()
             print(json.dumps(asdict(result), indent=2))
             return 0 if result.accepted else 2

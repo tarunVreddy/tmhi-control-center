@@ -107,6 +107,77 @@ async def test_dry_run_never_calls_gateway_reboot(tmp_path) -> None:
     assert any(event["kind"] == "reboot_dry_run" for event in events)
 
 
+async def _manual_watchdog(tmp_path, gateway, **overrides):
+    values = {
+        "gateway_password": "secret",
+        "dry_run": True,
+        "watchdog_enabled": False,
+        "post_reboot_grace_seconds": 60,
+        "reboot_cooldown_seconds": 120,
+        "database_path": str(tmp_path / "control-center.db"),
+    }
+    values.update(overrides)
+    settings = Settings(**values)
+    store = EventStore(settings.database_path)
+    await store.initialize()
+    watchdog = Watchdog(settings, FakeChecker(True), gateway, store)
+    await watchdog.initialize()
+    return watchdog, store
+
+
+async def test_manual_reboot_ignores_dry_run(tmp_path) -> None:
+    gateway = FakeGateway()
+    watchdog, store = await _manual_watchdog(tmp_path, gateway, dry_run=True)
+
+    status = await watchdog.manual_reboot()
+
+    assert gateway.reboot_calls == 1
+    assert status["phase"] == "post_reboot_grace"
+    kinds = [event["kind"] for event in await store.recent()]
+    assert "reboot_requested" in kinds
+    assert "reboot_dry_run" not in kinds
+
+
+async def test_manual_reboot_requires_saved_password(tmp_path) -> None:
+    gateway = FakeGateway()
+    watchdog, _ = await _manual_watchdog(tmp_path, gateway, gateway_password="")
+
+    with pytest.raises(RuntimeError, match="password"):
+        await watchdog.manual_reboot(force=True)
+
+    assert gateway.reboot_calls == 0
+
+
+async def test_manual_reboot_still_respects_cooldown(tmp_path) -> None:
+    gateway = FakeGateway()
+    watchdog, _ = await _manual_watchdog(tmp_path, gateway)
+
+    await watchdog.manual_reboot()
+    with pytest.raises(RuntimeError, match="cooldown"):
+        await watchdog.manual_reboot()
+    assert gateway.reboot_calls == 1
+
+    await watchdog.manual_reboot(force=True)
+    assert gateway.reboot_calls == 2
+
+
+async def test_manual_reboot_failure_is_raised(tmp_path) -> None:
+    class FailingGateway(FakeGateway):
+        async def reboot(self) -> RebootResult:
+            self.reboot_calls += 1
+            raise ConnectionError("gateway refused")
+
+    gateway = FailingGateway()
+    watchdog, store = await _manual_watchdog(tmp_path, gateway)
+
+    with pytest.raises(ConnectionError):
+        await watchdog.manual_reboot()
+
+    status = await watchdog.status_snapshot()
+    assert status["phase"] == "reboot_failed"
+    assert any(event["kind"] == "reboot_failed" for event in await store.recent())
+
+
 @pytest.mark.asyncio
 async def test_gateway_detection_updates_status_on_online_check(tmp_path) -> None:
     settings = Settings(
