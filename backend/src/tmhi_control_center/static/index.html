@@ -431,6 +431,7 @@
                   <button id="rebootButton" class="button button--danger" type="button">
                     Request Reboot
                   </button>
+                  <small id="nextRestartNote" class="muted" hidden></small>
                 </div>
               </section>
             </div>
@@ -1040,6 +1041,35 @@
                 <button id="saveSettingsButton" class="button button--primary" type="button">
                   Save Settings
                 </button>
+              </fieldset>
+
+              <fieldset class="tool-group settings-card">
+                <legend>Scheduled Restarts</legend>
+                <div id="restartDays" class="day-picker" role="group" aria-label="Days to restart">
+                  <label><input type="checkbox" value="mon" /><span>Mon</span></label>
+                  <label><input type="checkbox" value="tue" /><span>Tue</span></label>
+                  <label><input type="checkbox" value="wed" /><span>Wed</span></label>
+                  <label><input type="checkbox" value="thu" /><span>Thu</span></label>
+                  <label><input type="checkbox" value="fri" /><span>Fri</span></label>
+                  <label><input type="checkbox" value="sat" /><span>Sat</span></label>
+                  <label><input type="checkbox" value="sun" /><span>Sun</span></label>
+                </div>
+                <label class="field">
+                  <span>Restart at</span>
+                  <input id="restartTime" type="time" value="04:00" required />
+                </label>
+                <button id="saveRestartScheduleButton" class="button button--primary" type="button">
+                  Save Schedule
+                </button>
+                <div class="schedule-status">
+                  <strong id="restartNextRun">Scheduled restarts are off</strong>
+                  <span id="restartScheduleDetail">Choose at least one day to turn them on.</span>
+                </div>
+                <p class="privacy-note">
+                  The internet drops for a few minutes during each restart. These restarts are real
+                  even with Dry Run on. One is skipped if the gateway restarted recently or has
+                  reached its daily restart limit.
+                </p>
               </fieldset>
             </div>
 

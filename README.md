@@ -191,7 +191,10 @@ Common settings:
 | `SPEEDTEST_RETENTION_DAYS` | `730` | Keep speed-test history for 30 to 730 days |
 | `TELEMETRY_COLLECTION_ENABLED` | `true` | Collect signal history in Docker without an open browser |
 | `TELEMETRY_SAMPLE_INTERVAL_SECONDS` | `60` | Background gateway signal sample interval, from 30 to 3,600 seconds |
-| `DRY_RUN` | `true` | Prevent automatic reboot actions while testing |
+| `DRY_RUN` | `true` | Prevent the watchdog's automatic reboots while testing |
+| `RESTART_SCHEDULE_DAYS` | empty | Days to restart the gateway, such as `mon,thu`; live even in Dry Run |
+| `RESTART_SCHEDULE_TIME` | `04:00` | 24-hour restart time |
+| `RESTART_SCHEDULE_TIMEZONE` | `UTC` | Time zone name for the restart time; the dashboard fills it in |
 
 See [.env.example](.env.example) for the full reference.
 
