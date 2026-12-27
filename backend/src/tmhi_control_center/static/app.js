@@ -80,9 +80,6 @@ const state = {
   wifi: null,
   clients: null,
   events: [],
-  firmwareBackups: null,
-  rootResearch: null,
-  rootResearchAssessment: null,
   mapData: null,
   telemetryHistory: null,
   telemetryHours: 6,
@@ -136,11 +133,6 @@ const ids = [
   "aimToggleButton",
   "aimUpdatedTag",
   "advancedCellTag",
-  "advancedLabEnabled",
-  "advancedModemAcknowledge",
-  "advancedModemStatus",
-  "advancedRadioProfile",
-  "advancedUploadProfile",
   "checkButton",
   "clearOpenCellIdButton",
   "clientCountTag",
@@ -172,17 +164,6 @@ const ids = [
   "latestCheckLabel",
   "forceReboot",
   "forgetGatewayButton",
-  "firmwareBackupButton",
-  "firmwareBackupList",
-  "firmwareBackupSha256",
-  "firmwareBackupStatus",
-  "firmwareBackupVerified",
-  "firmwareConsentPhrase",
-  "firmwareFlashButton",
-  "firmwareLabStatus",
-  "firmwareRecoveryVerified",
-  "firmwareSha256",
-  "firmwareUnderstandsRisk",
   "gatewayButton",
   "gatewayDetail",
   "gatewayIdentity",
@@ -237,7 +218,6 @@ const ids = [
   "restartCount",
   "restartDetail",
   "rememberPassword",
-  "saveAdvancedModemButton",
   "saveGatewayButton",
   "saveMapCenterButton",
   "saveOpenCellIdButton",
@@ -252,7 +232,6 @@ const ids = [
   "signalStateTag",
   "signalSummary",
   "sinrTrendChart",
-  "skipStockBackupReminder",
   "stabilityCurrentLabel",
   "stabilityTag",
   "speedTestCadence",
@@ -278,24 +257,6 @@ const ids = [
   "speedTestUsageEstimate",
   "speedTestUsageWarning",
   "rsrpTrendChart",
-  "rootAcceptsBrickRisk",
-  "rootAssessButton",
-  "rootAssessmentStatus",
-  "rootBootLogCaptured",
-  "rootConsentPhrase",
-  "rootFullBackupVerified",
-  "rootHardStopList",
-  "rootNotLeased",
-  "rootOfflineRecoveryVerified",
-  "rootOwnsHardware",
-  "rootResearchFinding",
-  "rootResearchPhases",
-  "rootResearchTag",
-  "rootRevisionRecorded",
-  "rootSpareUnit",
-  "rootUartVoltageVerified",
-  "rootUnverifiedList",
-  "rootVerifiedEvidenceList",
   "telemetryFreshness",
   "telemetryHistoryTag",
   "telemetryTrendGrid",
@@ -331,16 +292,10 @@ const detailLabels = {
   architecture: "5G type",
   band: "Band",
   broadcast_enabled: "SSID broadcast",
-  controller: "USB controller",
-  data_port: "Gateway port",
   cell_id: "Cell ID",
   channel_2g: "2.4 GHz channel",
   channel_5g: "5 GHz channel",
   clients: "Connected clients",
-  band_lock: "Band lock",
-  cell_lock: "Tower lock",
-  cell_scan: "Cell scan",
-  custom_firmware_flash: "Custom flash",
   firmware: "Firmware",
   gateway_clock: "Gateway clock",
   hardware: "Hardware",
@@ -348,7 +303,6 @@ const detailLabels = {
   imei: "IMEI",
   imsi: "IMSI",
   ipv6: "IPv6",
-  ethernet_target: "Ethernet target",
   lac: "TAC/LAC",
   manufacturer: "Manufacturer",
   mcc: "MCC",
@@ -361,35 +315,20 @@ const detailLabels = {
   pci: "PCI",
   phone_number: "Phone number",
   plmn: "PLMN",
-  preferred_chipset: "Preferred chipset",
-  preferred_driver: "Preferred driver",
   radio: "Radio",
   radio_enabled: "Gateway Wi-Fi radios",
-  radio_profile: "G4AR radio profile",
-  radio_mode_override: "Radio override",
-  root_access: "Root access",
   registration: "Registration",
   roaming: "Roaming",
   serial: "Serial",
   sim_status: "SIM",
-  lte_anchor_override: "LTE anchor / NSA",
-  stock_firmware_backup: "Recovery bundle",
-  stock_backup_skipped: "Backup reminder",
-  stock_support: "Stock firmware",
   ssid: "SSID",
   ssid_2g: "2.4 GHz SSID",
   ssid_5g: "5 GHz SSID",
   state: "Connection",
-  support: "Support",
   tower_accuracy: "Tower accuracy",
   tower_distance: "Tower distance",
   tower_match: "Tower match",
   tower_match_note: "Match note",
-  tx_power: "Transmit power",
-  usb_ceiling: "USB ceiling",
-  usb_ethernet_bridge: "USB Ethernet bridge",
-  usb_hardware_probe: "USB hardware probe",
-  upload_priority_qos: "Upload priority",
   uptime: "Uptime",
   wan_ipv4: "WAN IPv4",
   wan_ipv6: "WAN IPv6",
@@ -453,10 +392,6 @@ function bindControls() {
     renderClients();
   });
   els.lookupClientsButton.addEventListener("click", () => refreshClients(true));
-  els.saveAdvancedModemButton.addEventListener("click", saveAdvancedModemSettings);
-  els.firmwareBackupButton.addEventListener("click", createG4ARFirmwareBackup);
-  els.firmwareFlashButton.addEventListener("click", armG4ARFlashGate);
-  els.rootAssessButton.addEventListener("click", assessG4ARRootReadiness);
   els.downloadSnapshotButton.addEventListener("click", downloadSnapshot);
   els.saveSettingsButton.addEventListener("click", saveSettings);
   els.speedTestRunButton.addEventListener("click", runSpeedTestNow);
@@ -470,29 +405,6 @@ function bindControls() {
   els.mapLatitude.addEventListener("input", updateControlState);
   els.mapLongitude.addEventListener("input", updateControlState);
   els.mapRadius.addEventListener("input", updateControlState);
-  els.advancedLabEnabled.addEventListener("change", updateControlState);
-  els.advancedModemAcknowledge.addEventListener("change", updateControlState);
-  els.advancedUploadProfile.addEventListener("change", updateControlState);
-  els.advancedRadioProfile.addEventListener("change", updateControlState);
-  els.skipStockBackupReminder.addEventListener("change", updateControlState);
-  els.firmwareBackupSha256.addEventListener("input", updateControlState);
-  els.firmwareSha256.addEventListener("input", updateControlState);
-  els.firmwareConsentPhrase.addEventListener("input", updateControlState);
-  els.firmwareBackupVerified.addEventListener("change", updateControlState);
-  els.firmwareRecoveryVerified.addEventListener("change", updateControlState);
-  els.firmwareUnderstandsRisk.addEventListener("change", updateControlState);
-  [
-    els.rootOwnsHardware,
-    els.rootNotLeased,
-    els.rootSpareUnit,
-    els.rootRevisionRecorded,
-    els.rootUartVoltageVerified,
-    els.rootBootLogCaptured,
-    els.rootFullBackupVerified,
-    els.rootOfflineRecoveryVerified,
-    els.rootAcceptsBrickRisk,
-  ].forEach((input) => input.addEventListener("change", updateControlState));
-  els.rootConsentPhrase.addEventListener("input", updateControlState);
   els.darkModeToggle.addEventListener("change", () => {
     setTheme(els.darkModeToggle.checked ? "dark" : "light", { persist: true });
   });
@@ -633,92 +545,36 @@ async function refreshAll({ quiet = false } = {}) {
     hideError();
   }
 
-  const results = await Promise.allSettled([
-    api("/api/config"),
-    api("/api/status"),
-    api("/api/gateway/overview"),
-    api("/api/gateway/wifi"),
-    api("/api/gateway/clients"),
-    api("/api/gateway/map?include_nearby=false"),
-    api(`/api/events?limit=${ACTIVITY_LIMIT}`),
-    api("/api/g4ar/firmware/backups"),
-    api(`/api/gateway/telemetry/history?hours=${state.telemetryHours}`),
-    api("/api/speedtest/status"),
-    api(`/api/speedtest/history?days=${state.speedTestDays}`),
-    api("/api/g4ar/root/status"),
-    api(`/api/connection/history?days=${state.connectionDays}`),
+  const requests = [
+    ["config", "Config", "/api/config"],
+    ["status", "Status", "/api/status"],
+    ["overview", "Gateway", "/api/gateway/overview"],
+    ["wifi", "Wi-Fi", "/api/gateway/wifi"],
+    ["clients", "Clients", "/api/gateway/clients"],
+    ["mapData", "Map", "/api/gateway/map?include_nearby=false"],
+    ["events", "Events", `/api/events?limit=${ACTIVITY_LIMIT}`],
+    ["telemetryHistory", "History", `/api/gateway/telemetry/history?hours=${state.telemetryHours}`],
+    ["speedTestStatus", "Speed schedule", "/api/speedtest/status"],
+    ["speedTestHistory", "Speed history", `/api/speedtest/history?days=${state.speedTestDays}`],
+    ["connectionHistory", "Connection history", `/api/connection/history?days=${state.connectionDays}`],
+  ];
+  const [detailsResult, ...results] = await Promise.allSettled([
     api("/api/gateway/details"),
+    ...requests.map(([, , path]) => api(path)),
   ]);
 
   const errors = [];
-  if (results[0].status === "fulfilled") {
-    state.config = results[0].value;
-  } else {
-    errors.push(`Config: ${results[0].reason.message}`);
-  }
-  if (results[1].status === "fulfilled") {
-    state.status = results[1].value;
-  } else {
-    errors.push(`Status: ${results[1].reason.message}`);
-  }
-  if (results[2].status === "fulfilled") {
-    state.overview = results[2].value;
-  } else {
-    errors.push(`Gateway: ${results[2].reason.message}`);
-  }
-  if (results[3].status === "fulfilled") {
-    state.wifi = results[3].value;
-  } else {
-    errors.push(`Wi-Fi: ${results[3].reason.message}`);
-  }
-  if (results[4].status === "fulfilled") {
-    state.clients = results[4].value;
-  } else {
-    errors.push(`Clients: ${results[4].reason.message}`);
-  }
-  if (results[5].status === "fulfilled") {
-    state.mapData = results[5].value;
-  } else {
-    errors.push(`Map: ${results[5].reason.message}`);
-  }
-  if (results[6].status === "fulfilled") {
-    state.events = results[6].value;
-  } else {
-    errors.push(`Events: ${results[6].reason.message}`);
-  }
-  if (results[7].status === "fulfilled") {
-    state.firmwareBackups = results[7].value;
-  } else {
-    errors.push(`Backups: ${results[7].reason.message}`);
-  }
-  if (results[8].status === "fulfilled") {
-    state.telemetryHistory = results[8].value;
-  } else {
-    errors.push(`History: ${results[8].reason.message}`);
-  }
-  if (results[9].status === "fulfilled") {
-    state.speedTestStatus = results[9].value;
-  } else {
-    errors.push(`Speed schedule: ${results[9].reason.message}`);
-  }
-  if (results[10].status === "fulfilled") {
-    state.speedTestHistory = results[10].value;
-  } else {
-    errors.push(`Speed history: ${results[10].reason.message}`);
-  }
-  if (results[11].status === "fulfilled") {
-    state.rootResearch = results[11].value;
-  } else {
-    errors.push(`Root research: ${results[11].reason.message}`);
-  }
-  if (results[12].status === "fulfilled") {
-    state.connectionHistory = results[12].value;
-  } else {
-    errors.push(`Connection history: ${results[12].reason.message}`);
-  }
+  results.forEach((result, index) => {
+    const [key, label] = requests[index];
+    if (result.status === "fulfilled") {
+      state[key] = result.value;
+    } else {
+      errors.push(`${label}: ${result.reason.message}`);
+    }
+  });
   // Device details need a gateway login; without one the card falls back to
   // the overview's device block, so a failure here is not worth a banner.
-  state.gatewayDetails = results[13].status === "fulfilled" ? results[13].value : null;
+  state.gatewayDetails = detailsResult.status === "fulfilled" ? detailsResult.value : null;
 
   await applySpeedTestDefaultRange();
 
@@ -1135,7 +991,7 @@ function buildReadiness(setupSteps) {
   if (online === false) {
     summary = "Internet probes are failing. Check gateway reachability, then run a manual check before rebooting.";
   } else if (Number.isFinite(signalScore) && signalScore < 50) {
-    summary = "Core setup is usable, but signal quality should be tuned before chasing firmware or tower changes.";
+    summary = "Core setup is usable, but signal quality should be tuned before chasing tower changes.";
   } else if (score >= 85) {
     summary = "The key setup pieces are in place. Use checks and snapshots to tune placement over time.";
   } else if (score >= 65) {
@@ -1151,26 +1007,20 @@ function buildReadiness(setupSteps) {
 }
 
 function buildSetupSteps() {
-  const advanced = state.config?.advanced_modem || {};
   const mapConfig = state.config?.map || {};
   const detection = state.overview?.detection || {};
   const provider = state.mapData?.provider || {};
   const center = state.mapData?.map?.center || {};
   const clients = state.clients?.devices || [];
   const clientCount = state.clients?.count ?? clients.length;
-  const backupCount = Array.isArray(state.firmwareBackups?.backups)
-    ? state.firmwareBackups.backups.length
-    : 0;
   const signalScore = numericScore(state.overview?.signal?.score);
-  const g4arEnabled = isG4ARLabMode(advanced.mode);
-  const skipStockBackup = Boolean(advanced.skip_stock_backup);
 
-  const steps = [
+  return [
     setupStep(
       "gateway-login",
       "Gateway login saved",
       Boolean(state.config?.gateway_password_configured),
-      "Save the admin password once so Wi-Fi, clients, reboot, and backup tools work without retyping it.",
+      "Save the admin password once so Wi-Fi, clients, and reboots work without retyping it.",
       "Open Settings, save the gateway admin password, then press Test.",
       18
     ),
@@ -1226,43 +1076,6 @@ function buildSetupSteps() {
       8
     ),
   ];
-
-  if (g4arEnabled && backupCount === 0 && skipStockBackup) {
-    steps.push({
-      id: "g4ar-backup",
-      title: "Recovery bundle reminder skipped",
-      status: "skipped",
-      tone: "warn",
-      detail:
-        "The reminder is suppressed, but firmware override still requires a separate raw partition backup and recovery path.",
-      action: "Create the Docker recovery bundle before any radio-profile experiment.",
-      weight: 13,
-    });
-  } else if (g4arEnabled) {
-    steps.push(
-      setupStep(
-        "g4ar-backup",
-        "G4AR Docker recovery bundle saved",
-        backupCount > 0,
-        "Docker saves stock API settings, firmware inventory, radio data, recovery notes, and checksums.",
-        "Save the gateway login, enable owner lab, then create and download a recovery bundle.",
-        13,
-        { warn: Boolean(state.config?.gateway_password_configured) && backupCount === 0 }
-      )
-    );
-  } else {
-    steps.push({
-      id: "g4ar-lab",
-      title: "G4AR lab disabled",
-      status: "optional",
-      tone: "muted",
-      detail: "Advanced firmware/radio work is optional and should stay disabled on stock or leased hardware.",
-      action: "Enable only for owner-controlled G4AR units with a recovery path.",
-      weight: 6,
-    });
-  }
-
-  return steps;
 }
 
 function setupStep(id, title, done, detail, action, weight, { warn = false } = {}) {
@@ -1302,7 +1115,7 @@ function buildSignalCoach() {
     tips.push(tip("Watch congestion and reflections", "Weak RSRQ often means noisy or loaded air. Compare another band/tower before assuming the closest site is best.", "warn"));
   }
   if (band.includes("n41")) {
-    tips.push(tip("n41 detected", "n41 can be excellent for download. If upload or latency is weak, compare placement and LTE-anchor behavior on owned lab hardware.", "info"));
+    tips.push(tip("n41 detected", "n41 can be excellent for download. If upload or latency is weak, compare gateway placement and antenna direction.", "info"));
   }
   if (state.mapData?.connected?.location) {
     tips.push(tip("Serving tower is mapped", "Use the map line as an aiming baseline, then run a check after each antenna or placement change.", "good"));
@@ -1366,7 +1179,7 @@ function buildHomelabCards() {
       tone: state.status?.dry_run ? "warn" : "good",
       summary: "Keep changes reversible: backup configs, export snapshots, and avoid live reboot automation until recovery is proven.",
       actions: [
-        "Download a snapshot before lab changes.",
+        "Download a snapshot before making changes.",
         "Keep Dry Run on during first setup.",
         "Power the gateway and router from a UPS if possible.",
       ],
@@ -1452,15 +1265,6 @@ function renderPlaybook(container, cards) {
       list.append(row);
     }
     item.append(title, summary, list);
-    container.append(item);
-  }
-}
-
-function renderOrderedList(container, values) {
-  replaceChildren(container);
-  for (const value of values || []) {
-    const item = document.createElement("li");
-    item.textContent = value;
     container.append(item);
   }
 }
@@ -3142,7 +2946,6 @@ function renderControls() {
     els.testFrequency.value = String(state.config.tests_per_hour || 180);
   }
   renderWifiControls();
-  renderAdvancedModemControls();
 
   const source = state.config?.gateway_password_source || "none";
   const configured = Boolean(state.config?.gateway_password_configured);
@@ -3161,210 +2964,6 @@ function renderControls() {
   }
 
   updateControlState();
-}
-
-function renderAdvancedModemControls() {
-  const lab = state.config?.advanced_modem || {};
-  if (els.advancedLabEnabled && document.activeElement !== els.advancedLabEnabled) {
-    els.advancedLabEnabled.checked = isG4ARLabMode(lab.mode);
-  }
-  if (els.advancedModemAcknowledge && document.activeElement !== els.advancedModemAcknowledge) {
-    els.advancedModemAcknowledge.checked = Boolean(lab.acknowledged);
-  }
-  if (els.skipStockBackupReminder && document.activeElement !== els.skipStockBackupReminder) {
-    els.skipStockBackupReminder.checked = Boolean(lab.skip_stock_backup);
-  }
-  if (els.advancedUploadProfile && document.activeElement !== els.advancedUploadProfile) {
-    els.advancedUploadProfile.value = lab.upload_priority?.profile || "balanced";
-  }
-  if (els.advancedRadioProfile && document.activeElement !== els.advancedRadioProfile) {
-    els.advancedRadioProfile.value = lab.g4ar_radio?.profile || "auto";
-  }
-
-  if (!els.advancedModemStatus) {
-    return;
-  }
-
-  const capabilities = lab.capabilities || {};
-  const firmwareLab = lab.g4ar_unlock_lab || lab.g4ar_firmware_lab || {};
-  const g4arRadio = lab.g4ar_radio || {};
-  renderDetailList(
-    els.advancedModemStatus,
-    {
-      mode: lab.label || "Disabled",
-      docker: lab.enabled ? "Connected directly" : "Lab disabled",
-      upload_profile: lab.upload_priority?.label || "Balanced",
-      radio_profile: g4arRadio.label || "Auto",
-      cell_lock: capabilityText(capabilities.cell_lock),
-      band_lock: capabilityText(capabilities.band_lock),
-      cell_scan: capabilityText(capabilities.cell_scan),
-      lte_anchor_override: capabilityText(capabilities.lte_anchor_override),
-      radio_mode_override: capabilityText(capabilities.radio_mode_override),
-      upload_priority_qos: capabilityText(capabilities.upload_priority_qos),
-      stock_firmware_backup: capabilityText(capabilities.stock_firmware_backup),
-      custom_firmware_flash: capabilityText(capabilities.custom_firmware_flash),
-      root_access: capabilityText(capabilities.root_access),
-      tx_power: capabilityText(capabilities.tx_power_override),
-    },
-    "Advanced modem capabilities load after settings refresh."
-  );
-  renderDetailList(
-    els.firmwareLabStatus,
-    {
-      device: firmwareLab.device || "Arcadyan TMO-G4AR",
-      lab_status: firmwareLab.flash_status || "Select G4AR unlock / radio lab mode",
-      radio_goal: g4arRadio.label || "Auto",
-      docker_ready: firmwareLab.docker_ready,
-      stock_backup_skipped: firmwareLab.stock_backup_skipped,
-      required_consent: firmwareLab.consent_phrase,
-    },
-    "G4AR unlock / radio lab status loads after settings refresh."
-  );
-  renderFirmwareBackupList();
-  renderRootResearch();
-}
-
-function renderRootResearch() {
-  if (!els.rootResearchTag) {
-    return;
-  }
-
-  const root =
-    state.rootResearch || state.config?.advanced_modem?.g4ar_root_research || {};
-  const verified = Boolean(root.verified_root_available);
-  setTag(
-    els.rootResearchTag,
-    verified ? "Verified root path" : "No verified root path",
-    verified ? "good" : "bad"
-  );
-  setText(
-    els.rootResearchFinding,
-    root.current_finding ||
-      "No public, reproducible G4AR root chain has been verified. Read-only research only."
-  );
-  renderOrderedList(els.rootVerifiedEvidenceList, root.verified_evidence || []);
-  renderOrderedList(els.rootUnverifiedList, root.not_verified || []);
-  renderOrderedList(
-    els.rootResearchPhases,
-    (root.research_phases || []).map(
-      (phase) => `${phase.title}: ${phase.goal} No writes.`
-    )
-  );
-  renderOrderedList(els.rootHardStopList, root.hard_stops || []);
-  if (els.rootConsentPhrase && root.consent_phrase) {
-    els.rootConsentPhrase.placeholder = root.consent_phrase;
-  }
-
-  const assessment = state.rootResearchAssessment;
-  if (!assessment) {
-    els.rootAssessmentStatus.className = "inline-status inline-status--muted";
-    setText(
-      els.rootAssessmentStatus,
-      "Assessment has not run. Root execution remains disabled."
-    );
-    return;
-  }
-
-  const readOnlyReady = Boolean(assessment.ready_for_read_only_research);
-  els.rootAssessmentStatus.className = `inline-status inline-status--${readOnlyReady ? "warn" : "bad"}`;
-  setText(
-    els.rootAssessmentStatus,
-    readOnlyReady
-      ? "Ready for receive-only hardware research. Root execution is still disabled because no verified G4AR chain exists."
-      : `Not ready: ${(assessment.missing || []).join("; ")}`
-  );
-}
-
-function renderFirmwareBackupList() {
-  if (!els.firmwareBackupList) {
-    return;
-  }
-
-  const backups = Array.isArray(state.firmwareBackups?.backups)
-    ? state.firmwareBackups.backups
-    : [];
-  replaceChildren(els.firmwareBackupList);
-  const labSaved = isG4ARLabMode(state.config?.advanced_modem?.mode);
-  const readinessMessage = !state.config?.gateway_password_configured
-    ? "Save and test the gateway login in Step 1 to enable bundle creation."
-    : !labSaved
-      ? "Enable the owner lab, accept the warning, and save Step 1 first."
-      : "Ready to read the stock gateway API and create a recovery bundle.";
-  const backupStatus = state.firmwareBackups?.backup_dir
-    ? `Saved in ${state.firmwareBackups.backup_dir}. ${readinessMessage}`
-    : "Backup history loads after refresh.";
-  const skipMessage = labSkipsStockBackup()
-    ? "Reminder hidden. A separate verified raw partition backup is still required before flash research."
-    : "";
-  setText(els.firmwareBackupStatus, compactJoin([backupStatus, skipMessage], " "));
-
-  if (!backups.length) {
-    els.firmwareBackupList.append(emptyNode("No Docker recovery bundles saved yet."));
-    return;
-  }
-
-  for (const backup of backups.slice(0, 5)) {
-    const item = document.createElement("article");
-    item.className = "backup-item";
-
-    const identity = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = backup.id || "G4AR backup";
-    const subtitle = document.createElement("small");
-    subtitle.textContent = compactJoin(
-      [
-        formatDate(backup.created_at),
-        backup.firmware_version && `Firmware ${backup.firmware_version}`,
-        backup.raw_firmware_included ? "Raw firmware included" : "Stock API bundle",
-      ],
-      " - "
-    );
-    identity.append(title, subtitle);
-
-    const count = document.createElement("span");
-    count.textContent = `${backup.artifact_count || 0} ${backup.artifact_count === 1 ? "file" : "files"}`;
-
-    const artifacts = document.createElement("p");
-    artifacts.className = "backup-artifacts";
-    const artifactNames = Array.isArray(backup.artifacts)
-      ? backup.artifacts.map((artifact) => artifact.name).filter(Boolean)
-      : [];
-    artifacts.textContent = artifactNames.length
-      ? artifactNames.join(", ")
-      : "Recovery manifest saved.";
-
-    const download = document.createElement("a");
-    download.className = "button button--secondary backup-download";
-    download.href = backup.download_url || `/api/g4ar/firmware/backups/${backup.id}/download`;
-    download.textContent = "Download ZIP";
-
-    const limitation = document.createElement("p");
-    limitation.className = "backup-limitation";
-    limitation.textContent = backup.raw_firmware_included
-      ? "Raw firmware reported by this legacy backup. Verify every hash before use."
-      : "Does not include raw flash, calibration, identity, or NVRAM partitions.";
-
-    item.append(identity, count, download, artifacts, limitation);
-    els.firmwareBackupList.append(item);
-  }
-}
-
-function capabilityText(capability) {
-  if (!capability) {
-    return "Unknown";
-  }
-  if (capability.supported) {
-    return capability.status ? `${humanize(capability.status)} - ${capability.reason || "Ready"}` : "Docker ready";
-  }
-  return capability.status ? `${humanize(capability.status)} - ${capability.reason || "Unavailable"}` : "Unavailable";
-}
-
-function isG4ARLabMode(mode) {
-  return mode === "g4ar_unlock_lab" || mode === "g4ar_firmware_lab";
-}
-
-function labSkipsStockBackup() {
-  return Boolean(state.config?.advanced_modem?.skip_stock_backup);
 }
 
 function renderWifiControls() {
@@ -3535,12 +3134,7 @@ function renderTowerMapSummary() {
       : "Add OpenCellID key",
     providerReady ? "good" : "warn"
   );
-  const advancedModem = state.config?.advanced_modem || {};
-  if (advancedModem.enabled) {
-    setTag(els.mapTowerLockTag, "Owner lab enabled", "info");
-  } else {
-    setTag(els.mapTowerLockTag, "Tower lock unsupported", "warn");
-  }
+  setTag(els.mapTowerLockTag, "Tower lock unsupported", "warn");
   setTag(
     els.nearbyTowerCountTag,
     `${nearbyCount} ${nearbyCount === 1 ? "tower" : "towers"}`,
@@ -4466,7 +4060,7 @@ function eventCategory(kind) {
   if (/^(dashboard_login|gateway_login)/.test(kind)) {
     return "access";
   }
-  if (/^reboot_|settings_updated$|^g4ar_/.test(kind)) {
+  if (/^reboot_|settings_updated$/.test(kind)) {
     return "changes";
   }
   if (/^(internet_|ipv6_|gateway_unreachable|gateway_restarted|connection_changed|registration_changed|firmware_changed)/.test(kind)) {
@@ -4715,109 +4309,6 @@ async function refreshClients(onlineLookup) {
   );
 }
 
-async function saveAdvancedModemSettings() {
-  const mode = els.advancedLabEnabled.checked ? "g4ar_unlock_lab" : "disabled";
-  const acknowledged = els.advancedModemAcknowledge.checked;
-
-  if (mode !== "disabled" && !acknowledged) {
-    setActionMessage("Acknowledge the custom firmware and RF compliance warning first.", "error");
-    els.advancedModemAcknowledge.focus();
-    return;
-  }
-
-  await runAction("Saving advanced modem lab settings.", async () => {
-    state.config = await api("/api/advanced-modem/settings", {
-      method: "POST",
-      body: {
-        mode,
-        acknowledged,
-        upload_profile: els.advancedUploadProfile.value,
-        radio_profile: els.advancedRadioProfile.value,
-        skip_stock_backup: els.skipStockBackupReminder.checked,
-      },
-    });
-    renderAll();
-    return mode === "disabled"
-      ? "G4AR Docker lab disabled."
-      : "G4AR Docker lab settings saved.";
-  });
-}
-
-async function armG4ARFlashGate() {
-  if (!els.advancedLabEnabled.checked) {
-    setActionMessage("Enable and save the G4AR Docker lab before opening the flash gate.", "error");
-    els.advancedLabEnabled.focus();
-    return;
-  }
-
-  await runAction("Validating G4AR override consent gate.", async () => {
-    await api("/api/g4ar/firmware/flash", {
-      method: "POST",
-      body: {
-        stock_backup_sha256: els.firmwareBackupSha256.value.trim(),
-        firmware_sha256: els.firmwareSha256.value.trim(),
-        consent_phrase: els.firmwareConsentPhrase.value.trim(),
-        backup_verified: els.firmwareBackupVerified.checked,
-        recovery_verified: els.firmwareRecoveryVerified.checked,
-        understands_brick_risk: els.firmwareUnderstandsRisk.checked,
-      },
-    });
-    return "G4AR override gate validated.";
-  });
-}
-
-async function assessG4ARRootReadiness() {
-  await runAction("Assessing owner G4AR root-research readiness.", async () => {
-    state.rootResearchAssessment = await api("/api/g4ar/root/assess", {
-      method: "POST",
-      body: {
-        owns_hardware: els.rootOwnsHardware.checked,
-        not_leased_or_financed: els.rootNotLeased.checked,
-        spare_noncritical_unit: els.rootSpareUnit.checked,
-        hardware_revision_recorded: els.rootRevisionRecorded.checked,
-        uart_voltage_verified: els.rootUartVoltageVerified.checked,
-        read_only_boot_log_captured: els.rootBootLogCaptured.checked,
-        full_backup_verified: els.rootFullBackupVerified.checked,
-        offline_recovery_verified: els.rootOfflineRecoveryVerified.checked,
-        accepts_permanent_brick_risk: els.rootAcceptsBrickRisk.checked,
-        consent_phrase: els.rootConsentPhrase.value.trim(),
-      },
-    });
-    renderRootResearch();
-    return state.rootResearchAssessment.ready_for_read_only_research
-      ? "Read-only research readiness confirmed. Root execution remains disabled."
-      : `Root research is blocked by ${state.rootResearchAssessment.missing.length} requirement(s).`;
-  });
-}
-
-async function createG4ARFirmwareBackup() {
-  if (!els.advancedLabEnabled.checked) {
-    setActionMessage("Enable and save the G4AR Docker lab before creating a recovery bundle.", "error");
-    els.advancedLabEnabled.focus();
-    return;
-  }
-  if (!els.advancedModemAcknowledge.checked) {
-    setActionMessage("Acknowledge the custom firmware and RF compliance warning first.", "error");
-    els.advancedModemAcknowledge.focus();
-    return;
-  }
-  if (!state.config?.gateway_password_configured) {
-    setActionMessage("Save the gateway admin password before creating a recovery bundle.", "error");
-    els.gatewayPassword.focus();
-    return;
-  }
-
-  await runAction("Creating the G4AR Docker recovery bundle.", async () => {
-    const manifest = await api("/api/g4ar/firmware/backup", {
-      method: "POST",
-      body: { reason: "ui_request" },
-    });
-    state.firmwareBackups = await api("/api/g4ar/firmware/backups");
-    renderAdvancedModemControls();
-    return `Recovery bundle saved: ${manifest.id}. Download the ZIP below.`;
-  });
-}
-
 async function saveSettings() {
   const testsPerHour = Number.parseInt(els.testFrequency.value, 10);
   if (!Number.isFinite(testsPerHour) || testsPerHour < 1 || testsPerHour > 720) {
@@ -5014,24 +4505,6 @@ function updateControlState() {
   const hasPassword = Boolean(els.gatewayPassword.value);
   const configured = Boolean(state.config?.gateway_password_configured);
   const openCellIdConfigured = Boolean(state.config?.map?.opencellid_configured);
-  const advancedEnabled = Boolean(els.advancedLabEnabled?.checked);
-  const g4arLabEnabled = advancedEnabled;
-  const g4arLabSaved = isG4ARLabMode(state.config?.advanced_modem?.mode);
-  const g4arBackupReady =
-    g4arLabSaved &&
-    els.advancedModemAcknowledge.checked &&
-    configured;
-  const firmwareConsentPhrase =
-    state.config?.advanced_modem?.g4ar_unlock_lab?.consent_phrase ||
-    state.config?.advanced_modem?.g4ar_firmware_lab?.consent_phrase ||
-    "I OWN THIS G4AR - BACKUP VERIFIED - OVERRIDE RISK ACCEPTED";
-  const hasFirmwareGateInputs =
-    els.firmwareBackupSha256.value.trim().length === 64 &&
-    els.firmwareSha256.value.trim().length === 64 &&
-    els.firmwareConsentPhrase.value.trim() === firmwareConsentPhrase &&
-    els.firmwareBackupVerified.checked &&
-    els.firmwareRecoveryVerified.checked &&
-    els.firmwareUnderstandsRisk.checked;
 
   els.refreshButton.disabled = state.refreshing;
   els.refreshClientsButton.disabled = busy || !configured;
@@ -5049,8 +4522,6 @@ function updateControlState() {
   els.speedTestProfile.disabled = busy;
   els.speedTestRetention.disabled = busy;
   els.downloadSnapshotButton.disabled = busy;
-  els.saveAdvancedModemButton.disabled =
-    busy || (advancedEnabled && !els.advancedModemAcknowledge.checked);
   els.rebootButton.disabled = busy || !configured;
   els.gatewayPassword.disabled = busy;
   els.rememberPassword.disabled = busy;
@@ -5058,35 +4529,6 @@ function updateControlState() {
   els.wifiRadioToggle.disabled = busy || !configured;
   els.dryRunToggle.disabled = busy;
   els.testFrequency.disabled = busy;
-  els.advancedLabEnabled.disabled = busy;
-  els.advancedModemAcknowledge.disabled = busy || !advancedEnabled;
-  els.advancedUploadProfile.disabled = busy || !advancedEnabled;
-  els.advancedRadioProfile.disabled = busy || !g4arLabEnabled;
-  els.skipStockBackupReminder.disabled = busy || !g4arLabEnabled;
-  els.firmwareBackupButton.disabled = busy || !g4arBackupReady;
-  els.firmwareBackupSha256.disabled = busy || !g4arLabEnabled;
-  els.firmwareSha256.disabled = busy || !g4arLabEnabled;
-  els.firmwareConsentPhrase.disabled = busy || !g4arLabEnabled;
-  els.firmwareBackupVerified.disabled = busy || !g4arLabEnabled;
-  els.firmwareRecoveryVerified.disabled = busy || !g4arLabEnabled;
-  els.firmwareUnderstandsRisk.disabled = busy || !g4arLabEnabled;
-  els.firmwareFlashButton.disabled = busy || !g4arLabEnabled || !hasFirmwareGateInputs;
-  [
-    els.rootOwnsHardware,
-    els.rootNotLeased,
-    els.rootSpareUnit,
-    els.rootRevisionRecorded,
-    els.rootUartVoltageVerified,
-    els.rootBootLogCaptured,
-    els.rootFullBackupVerified,
-    els.rootOfflineRecoveryVerified,
-    els.rootAcceptsBrickRisk,
-    els.rootConsentPhrase,
-  ].forEach((input) => {
-    input.disabled = busy || !g4arLabEnabled;
-  });
-  els.rootAssessButton.disabled =
-    busy || !g4arLabEnabled || !els.advancedModemAcknowledge.checked;
   els.forceReboot.disabled = busy;
   els.mapRefreshButton.disabled = busy;
   els.useBrowserLocationButton.disabled = busy;

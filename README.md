@@ -2,12 +2,12 @@
 
 TMHI Control Center is a self-hosted dashboard and control app for T-Mobile Home
 Internet gateways. It is designed for users who want clearer gateway status,
-signal visibility, connected-device information, tower mapping, Wi-Fi controls,
-and safer advanced-lab workflows for owner-controlled hardware.
+signal visibility, connected-device information, tower mapping, and Wi-Fi
+controls.
 
 The app runs locally in Docker and opens in a web browser. It keeps settings and
-event history in a local `/data` volume, so gateway credentials and lab settings
-stay on the user's own system.
+event history in a local `/data` volume, so gateway credentials stay on the
+user's own system.
 
 > TMHI Control Center is an unofficial community project. It is not affiliated
 > with, endorsed by, or supported by T-Mobile.
@@ -35,7 +35,7 @@ installs from unknown sources. A signed release build will be added later.
   minutes through monthly. A 24-hour chart, three test sizes, and live data-use
   estimates make dense all-day tracking practical without hiding its cost.
 - Gives a Homelab readiness score with next-best-action guidance for setup,
-  signal tuning, tower data, LAN inventory, watchdog safety, and G4AR backups.
+  signal tuning, tower data, LAN inventory, and watchdog safety.
 - Displays useful gateway data such as model, firmware, uptime, WAN info,
   cellular band, PCI, TAC/LAC, cell ID, and radio state when available.
 - Lists connected LAN/Wi-Fi devices with best-effort vendor and device guesses.
@@ -51,8 +51,6 @@ installs from unknown sources. A signed release build will be added later.
   placement, tower notes, recovery discipline, and device inventory.
 - Runs connectivity probes and records events for troubleshooting outages.
 - Includes reboot safeguards from the original watchdog workflow.
-- Includes a Docker-only G4AR owner lab with explicit warnings, downloadable
-  stock-API recovery bundles, SHA-256 checksums, and locked firmware controls.
 
 ## Who It Is For
 
@@ -61,8 +59,6 @@ This app is useful for:
 - Home Internet users who want a cleaner dashboard than the stock gateway UI.
 - Users troubleshooting signal, tower, antenna, or placement issues.
 - Users who want local logs and connectivity checks for unstable service.
-- Advanced users working with owned secondhand G4AR units and external router or
-  modem-lab setups.
 
 This app is not a magic signal booster. It does not increase cellular transmit
 power, bypass carrier network rules, or guarantee tower locking on stock
@@ -78,7 +74,6 @@ Planned project areas:
 
 - Standalone web frontend package.
 - Additional gateway model support.
-- Safer Docker-only recovery tooling for owner-controlled modem labs.
 
 The native Android app lives under [android/](android/). It runs locally on the
 phone while the user has the app open and intentionally does not include the
@@ -191,8 +186,6 @@ Common settings:
 | `MAP_RADIUS_KM` | `0.8` | Tower search radius |
 | `PUBLIC_IP_LOCATION_ENABLED` | `true` | Use public IP as a rough map fallback |
 | `OPENCELLID_API_KEY` | empty | Optional tower lookup key |
-| `ADVANCED_SKIP_STOCK_BACKUP` | `false` | Suppress the G4AR stock-backup setup reminder without unlocking firmware work |
-| `FIRMWARE_BACKUP_DIR` | `/data/firmware-backups` | Local G4AR backup storage |
 | `SPEEDTEST_CADENCE` | `disabled` | From `every_5_minutes` through `monthly`; see the speed-history guide |
 | `SPEEDTEST_PROFILE` | `gentle` | Per-run test size from 12 MB `gentle` through 1 GB `maximum` |
 | `SPEEDTEST_RETENTION_DAYS` | `730` | Keep speed-test history for 30 to 730 days |
@@ -240,71 +233,16 @@ history reference.
 `Map` shows the serving cell, gateway/map center, nearby OpenCellID results, and
 important notes about tower locking limitations.
 
-`Homelab` shows the setup score, next action, signal and antenna coach, router
-offload/SQM playbook, and the direct Docker G4AR recovery workflow.
+`Homelab` shows the setup score, next action, signal and antenna coach, and
+router offload/SQM playbook.
 
 `Stability` shows outages, gateway restarts, connection and IPv6 changes on a
 timeline, the latest connectivity probes with a Check Now button, and an
 activity log of sign-ins, settings changes, reboots, and app events.
 
 `Settings` stores gateway login, theme preference, tower data, automatic speed
-tests and retention, watchdog settings, and advanced G4AR lab settings, with the raw
-gateway API data in a collapsed section at the bottom.
-
-## G4AR Unlock / Radio Lab
-
-The G4AR Unlock / Radio Lab is for owner-controlled Arcadyan TMO-G4AR gateways,
-such as secondhand units purchased outside of a carrier lease. It exists to make
-advanced work safer and more organized, not to hide risk.
-
-Use the lab for:
-
-- Creating and downloading a stock-API recovery bundle directly through Docker.
-- Recording gateway firmware, hardware, radio, Wi-Fi, and recovery context.
-- Skipping the recovery-bundle setup reminder for now when you are only exploring
-  the UI.
-- Saving SHA-256 checksums for every file in the recovery bundle.
-- Tracking LTE anchor / 5G NSA, LTE-only, 5G SA, and scan-only profile intent.
-- Keeping firmware override work locked behind backup, recovery, hash, and
-  consent requirements.
-- Assessing owner-only G4AR root research readiness without pretending a
-  verified root chain or OpenWrt image exists.
-- Probing the G4AR USB-C data port before attempting a temporary 2.5GbE LAN
-  bridge.
-
-Read the guide before enabling this mode:
-
-- [G4AR Firmware Lab Guide](docs/G4AR_FIRMWARE_LAB_GUIDE.md)
-- [G4AR Owner Root Research Guide](docs/G4AR_ROOT_RESEARCH_GUIDE.md)
-- [G4AR USB-C 2.5GbE Lab Guide](docs/G4AR_USB_C_2_5GBE_LAB.md)
-
-There is no second service or URL to configure. TMHI Control Center uses the
-saved gateway IP and admin password to read the stock G4AR API, then stores the
-bundle under `/data/firmware-backups`. Each bundle can be downloaded as a ZIP
-from `Settings`.
-
-The Docker recovery bundle is useful, but it is not a raw firmware image. Stock
-G4AR firmware does not expose eMMC, boot, calibration, identity, or NVRAM
-partitions over its local network API. The bundle therefore does not satisfy the
-raw-backup requirement for firmware writing.
-
-The `Skip this reminder for now` option only suppresses the readiness
-checklist reminder. It does not unlock firmware override. The override gate
-still requires verified backup, recovery, hashes, and exact consent.
-
-Important limitations:
-
-- The app does not provide firmware downloads.
-- The app does not read or write raw firmware partitions.
-- The app does not currently root the G4AR. No public, reproducible G4AR root
-  chain, complete restore path, or supported OpenWrt image has been verified.
-- The app does not provide transmit-power override controls.
-- Stock gateway firmware may not expose tower locking or LTE/NSA controls.
-- USB 3 and 2.5GbE are hardware-capable research targets, not a promise that
-  stock firmware includes the required USB Ethernet driver or bridge support.
-- Any custom firmware, modem commands, or external antenna modifications can
-  brick hardware, void warranty, break service terms, or create RF compliance
-  problems.
+tests and retention, and watchdog settings, with the raw gateway API data in a
+collapsed section at the bottom.
 
 ## Tower Data
 
@@ -397,10 +335,6 @@ The backend uses a `src/` layout under `backend/src/tmhi_control_center/`.
 - Keep the dashboard on a trusted LAN.
 - Do not expose the app directly to the public internet.
 - Store gateway credentials only on systems you control.
-- Keep backups of `/data` if using advanced lab features.
-- Do not use unverified firmware images.
-- Do not continue with custom firmware work unless a stock backup and recovery
-  path have both been verified.
 
 ## License
 
