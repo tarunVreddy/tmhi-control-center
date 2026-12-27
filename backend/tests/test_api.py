@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
 
+from tmhi_control_center.config import Settings
+
 
 def load_main(monkeypatch, tmp_path):
     monkeypatch.setenv("WATCHDOG_ENABLED", "false")
@@ -215,6 +217,96 @@ def test_homelab_snapshot_includes_readiness_and_masks_identifiers(
     assert payload["overview"]["device"]["serial"] == "•••• 1E82"
     assert payload["overview"]["device"]["macId"] == "18:60:41:xx:xx:xx"
     assert "2001:db8" not in response.text
+
+
+def test_homelab_snapshot_leaves_out_the_home_location(monkeypatch, tmp_path) -> None:
+    main = load_main(monkeypatch, tmp_path)
+    main.settings.map_latitude = 40.123456
+    main.settings.map_longitude = -75.654321
+
+    class FakeGateway:
+        async def overview(self):
+            return {"detection": {"reachable": True}, "sections": []}
+
+        async def wifi_config(self):
+            return {}
+
+        async def connected_devices(self, *, online_vendor_lookup: bool = False):
+            return {"count": 0, "devices": []}
+
+        async def close(self) -> None:
+            pass
+
+    with TestClient(main.app) as client:
+        original_gateway = main.gateway
+        main.gateway = FakeGateway()
+        try:
+            snapshot = client.get("/api/homelab/snapshot")
+        finally:
+            main.gateway = original_gateway
+        config = client.get("/api/config")
+
+    assert snapshot.status_code == 200
+    assert "40.123456" not in snapshot.text
+    assert "75.654321" not in snapshot.text
+    assert snapshot.json()["config"]["map"]["latitude"] == "[redacted]"
+    # The signed-in dashboard still needs the real values.
+    assert config.json()["map"]["latitude"] == 40.123456
+
+
+def test_starts_in_dry_run_when_live_without_a_password(monkeypatch, tmp_path) -> None:
+    env_path = tmp_path / "control-center.env"
+    env_path.write_text("DRY_RUN=false\nGATEWAY_PASSWORD=\n", encoding="utf-8")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "control-center.db"))
+    monkeypatch.setenv("WATCHDOG_ENV_PATH", str(env_path))
+    monkeypatch.setenv("WATCHDOG_ENABLED", "true")
+    for name in ("GATEWAY_PASSWORD", "GATEWAY_PASSWORD_FILE", "DRY_RUN"):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings.from_env()
+
+    assert settings.dry_run is True
+    # The saved choice is kept for once a password is saved again.
+    assert "DRY_RUN=false\n" in env_path.read_text(encoding="utf-8")
+
+
+def test_map_refresh_reuses_a_fresh_overview(monkeypatch, tmp_path) -> None:
+    main = load_main(monkeypatch, tmp_path)
+    calls = []
+
+    class FakeGateway:
+        async def overview(self):
+            calls.append("overview")
+            return {"detection": {"reachable": True}, "connection": {"band": "n41"}, "sections": []}
+
+        async def close(self) -> None:
+            pass
+
+    with TestClient(main.app) as client:
+        original_gateway = main.gateway
+        main.gateway = FakeGateway()
+        try:
+            client.get("/api/gateway/overview")
+            response = client.get("/api/gateway/map")
+        finally:
+            main.gateway = original_gateway
+
+    assert response.json()["connected"]["identity"]["band"] == "n41"
+    assert calls == ["overview"]
+
+
+def test_reboot_reports_a_gateway_failure_as_one(monkeypatch, tmp_path) -> None:
+    main = load_main(monkeypatch, tmp_path)
+
+    async def fail(*, force: bool = False):
+        raise main.GatewayError("Gateway reboot failed with HTTP 500")
+
+    with TestClient(main.app) as client:
+        monkeypatch.setattr(main.watchdog, "manual_reboot", fail)
+        response = client.post("/api/reboot", json={})
+
+    assert response.status_code == 502
+    assert "HTTP 500" in response.json()["detail"]
 
 
 def test_gateway_map_endpoint_reports_tower_identity(monkeypatch, tmp_path) -> None:

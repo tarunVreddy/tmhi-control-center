@@ -1,7 +1,12 @@
 import httpx
 import pytest
 
-from tmhi_control_center.gateway import GatewayAuthenticationError, UnifiedGatewayClient
+from tmhi_control_center.gateway import (
+    GatewayAuthenticationError,
+    UnifiedGatewayClient,
+    _sections_from_payload,
+    redact_for_sharing,
+)
 
 
 @pytest.mark.asyncio
@@ -968,3 +973,53 @@ async def test_aiming_without_a_saved_password_never_logs_in() -> None:
 
     assert "sinr" in metric_keys(snapshot, "nr")
     assert "cqi" not in metric_keys(snapshot, "nr")
+
+
+def test_sharing_masks_identifiers_in_raw_sections() -> None:
+    sections = _sections_from_payload(
+        {
+            "device": {"serial": "ABC1234567", "macId": "18:60:41:00:00:05", "model": "TMO-G5AR"},
+            "cell": {"gps": {"latitude": 40.123456, "longitude": -75.654321}},
+        }
+    )
+
+    shared = redact_for_sharing({"sections": sections})
+
+    values = {
+        item["source"]: item["value"]
+        for section in shared["sections"]
+        for item in section["items"]
+    }
+    assert values == {
+        "device.serial": "•••• 4567",
+        "device.macId": "18:60:41:xx:xx:xx",
+        "device.model": "TMO-G5AR",
+        "cell.gps.latitude": "[redacted]",
+        "cell.gps.longitude": "[redacted]",
+    }
+
+
+async def test_unreachable_gateway_is_given_up_on_quickly() -> None:
+    attempts = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts.append((str(request.url), request.extensions["timeout"]["connect"]))
+        raise httpx.ConnectTimeout("timed out", request=request)
+
+    client = UnifiedGatewayClient(
+        "http://192.168.12.1:8080/TMI/v1",
+        "admin",
+        "",
+        timeout_seconds=15,
+        transport=httpx.MockTransport(handler),
+    )
+    try:
+        detection = await client.detect()
+    finally:
+        await client.close()
+
+    assert detection.reachable is False
+    # One try per port plus the Nokia check: another path on a port that does
+    # not answer cannot do better, and the watchdog waits for all of this.
+    assert len(attempts) == 3
+    assert sum(timeout for _, timeout in attempts) <= 15

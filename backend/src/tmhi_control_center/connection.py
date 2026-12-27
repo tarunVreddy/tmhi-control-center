@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .storage import EventStore
+from .storage import REBOOT_EVENT_KINDS, EventStore
 
 
 logger = logging.getLogger(__name__)
@@ -27,7 +27,6 @@ CONNECTION_EVENT_KINDS = (
     "firmware_changed",
 )
 OUTAGE_EVENT_KINDS = ("internet_lost", "internet_restored")
-REBOOT_EVENT_KINDS = ("reboot_requested", "reboot_uncertain")
 
 MODE_LABELS = {
     "5g_sa": "5G standalone",

@@ -3,11 +3,15 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
 
+# Live reboot requests: what the cooldown and the 24h cap count.
+REBOOT_EVENT_KINDS = ("reboot_requested", "reboot_uncertain")
 DEFAULT_RECENT_EVENTS = 10
 # The Stability tab's activity log asks for a few hundred; matches the API's cap.
 MAX_RECENT_EVENTS = 500
@@ -32,10 +36,16 @@ class EventStore:
         )
         self._lock = asyncio.Lock()
 
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=10)
-        connection.row_factory = sqlite3.Row
-        return connection
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        """A connection that commits on success, rolls back on error, and closes.
+
+        sqlite3's own context manager leaves the connection open.
+        """
+        with closing(sqlite3.connect(self.path, timeout=10)) as connection:
+            connection.row_factory = sqlite3.Row
+            with connection:
+                yield connection
 
     async def initialize(self) -> None:
         path = Path(self.path)
@@ -300,9 +310,7 @@ class EventStore:
             return await asyncio.to_thread(_latest)
 
     async def reboots_last_24h(self, now: datetime) -> int:
-        return await self.count_since(
-            {"reboot_requested", "reboot_uncertain"}, now - timedelta(hours=24)
-        )
+        return await self.count_since(REBOOT_EVENT_KINDS, now - timedelta(hours=24))
 
     async def record_telemetry(self, overview: dict[str, Any]) -> bool:
         snapshot = compact_telemetry_snapshot(overview)

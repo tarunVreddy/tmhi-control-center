@@ -44,9 +44,23 @@ All notable changes to this new project will be documented here.
   bundles under `/data/firmware-backups` are left in place. The G4AR itself
   stays supported.
 
+### Fixed
+
+- Fixed the shared Homelab snapshot, which included the saved map location,
+  tower distances, and unmasked identifiers in its raw gateway data.
+- Fixed startup failing when Dry Run was off and no gateway password was saved.
+  The app now starts in Dry Run so the login can be saved again.
+- Fixed renaming the gateway Wi-Fi also enabling disabled networks and
+  broadcasting hidden ones.
+- Fixed slow outage detection when the gateway does not answer: connection
+  attempts now stop after 5 seconds instead of 15, once per port.
+- Fixed a gateway-side reboot failure being reported as a refused request.
+- Fixed SQLite connections being left open, dashboard refreshes sticking after a
+  display error, and long error messages overflowing on phones.
+
 ### Changed
 
-- Reworked every speed-test profile into bounded 25 MB provider requests and
+- Reworked every speed-test profile into bounded 5 MB provider requests and
   streamed uploads, fixing the failing 125 MB Accurate profile while keeping
   memory usage bounded for larger tests.
 - Moved automatic speed-test scheduling, test size, retention, traffic

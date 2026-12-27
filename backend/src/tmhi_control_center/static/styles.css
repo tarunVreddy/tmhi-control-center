@@ -468,11 +468,6 @@ summary:focus-visible {
   color: var(--ink);
 }
 
-.insight-list--compact {
-  margin-top: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-}
-
 .section-heading,
 .view-heading {
   display: flex;
@@ -2087,11 +2082,6 @@ summary:focus-visible {
   font-weight: 850;
 }
 
-.tool-group--danger {
-  border-color: color-mix(in srgb, var(--red) 35%, var(--line));
-  background: var(--red-soft);
-}
-
 .field,
 .check-row,
 .switch-row {
@@ -2124,11 +2114,6 @@ summary:focus-visible {
   border-radius: 8px;
   color: var(--ink);
   background: var(--input-bg);
-}
-
-.field--inline {
-  width: 150px;
-  margin-bottom: 0;
 }
 
 .check-row,
@@ -2588,6 +2573,7 @@ th {
   color: var(--red);
   background: var(--red-soft);
   font-weight: 750;
+  overflow-wrap: anywhere;
 }
 
 .alert--hidden {

@@ -38,7 +38,7 @@ time is off by an hour.
 
 Latency probes, the download sample, and the upload sample run sequentially.
 Only one speed test can run at a time. These bounded samples are intended for
-trend comparison. Transfers are split into 25 MB provider requests so a large
+trend comparison. Transfers are split into 5 MB provider requests so a large
 profile does not depend on one oversized request. Upload bodies are streamed in
 small chunks instead of being allocated as one large in-memory payload.
 

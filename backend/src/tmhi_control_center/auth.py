@@ -78,7 +78,10 @@ class LoginThrottle:
 
     def client_retry_after(self, client: str, now: float | None = None) -> int:
         failures = self._prune(self._failures.get(client), now)
-        if failures is None or len(failures) < self.max_failures_per_client:
+        if not failures:
+            self._failures.pop(client, None)
+            return 0
+        if len(failures) < self.max_failures_per_client:
             return 0
         return self._retry_after(failures, now)
 

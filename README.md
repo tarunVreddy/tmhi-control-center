@@ -208,7 +208,7 @@ The chart opens on the last 24 hours, while longer ranges remain available.
 Download and upload samples run one after the other. Settings contains the
 automatic schedule, test size, retention, and estimated daily and 30-day
 traffic. Test sizes range from 12 MB through 1 GB. Accurate and larger profiles
-use multiple 25 MB requests so provider request limits do not break the run,
+use multiple 5 MB requests so provider request limits do not break the run,
 and uploads are streamed to keep Docker memory bounded. Users can retain
 results for 30 days, 90 days, 6 months, 1 year, or 2 years and open the
 complete retained range from the dashboard chart.
