@@ -1,4 +1,5 @@
 const THEME_STORAGE_KEY = "tmhi-control-center-theme";
+const darkSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
 const HIDE_PRIVACY_STORAGE_KEY = "tmhi-control-center-hide-privacy-ipv6";
 const ACTIVITY_LIMIT = 200;
 const ACTIVITY_FILTERS = [
@@ -105,7 +106,7 @@ const state = {
   speedTestRangePinned: false,
   speedTestBusy: false,
   activeView: DEFAULT_VIEW,
-  theme: "light",
+  theme: "system",
   refreshing: false,
   liveRefreshing: false,
   lastLiveRefreshAt: 0,
@@ -146,7 +147,6 @@ const ids = [
   "ipv6Detail",
   "connectedMetric",
   "cqiTrendChart",
-  "darkModeToggle",
   "downloadSnapshotButton",
   "errorBanner",
   "eventsList",
@@ -241,7 +241,7 @@ const ids = [
   "timelineDetail",
   "timelineFilters",
   "testFrequency",
-  "themeModeLabel",
+  "themePicker",
   "towerMap",
   "towerIdentityDetails",
   "uptimeDetail",
@@ -373,8 +373,8 @@ function bindControls() {
   els.mapLatitude.addEventListener("input", updateControlState);
   els.mapLongitude.addEventListener("input", updateControlState);
   els.mapRadius.addEventListener("input", updateControlState);
-  els.darkModeToggle.addEventListener("change", () => {
-    setTheme(els.darkModeToggle.checked ? "dark" : "light", { persist: true });
+  els.themePicker.addEventListener("change", (event) => {
+    saveTheme(event.target.value);
   });
 
   // A view switch starts at the top of the new view; otherwise the phone tab
@@ -442,22 +442,28 @@ function bindControls() {
 }
 
 function initializeTheme() {
-  const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-  const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  setTheme(storedTheme || (prefersDark ? "dark" : "light"), { persist: false });
+  setTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
+  darkSchemeQuery.addEventListener("change", () => setTheme(state.theme));
 }
 
-function setTheme(theme, { persist = false } = {}) {
-  state.theme = theme === "dark" ? "dark" : "light";
-  document.documentElement.dataset.theme = state.theme;
-  document.documentElement.style.colorScheme = state.theme;
-  if (els.darkModeToggle) {
-    els.darkModeToggle.checked = state.theme === "dark";
+// Anything but light or dark follows the device, now and when it changes.
+function setTheme(theme) {
+  state.theme = ["light", "dark"].includes(theme) ? theme : "system";
+  const systemTheme = darkSchemeQuery.matches ? "dark" : "light";
+  const shown = state.theme === "system" ? systemTheme : state.theme;
+  document.documentElement.dataset.theme = shown;
+  document.documentElement.style.colorScheme = shown;
+  for (const input of els.themePicker.querySelectorAll("input")) {
+    input.checked = input.value === state.theme;
   }
-  if (els.themeModeLabel) {
-    setText(els.themeModeLabel, state.theme === "dark" ? "Dark mode" : "Light mode");
-  }
-  if (persist) {
+}
+
+function saveTheme(theme) {
+  setTheme(theme);
+  // No saved choice means System, which the sign-in page also relies on.
+  if (state.theme === "system") {
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
+  } else {
     window.localStorage.setItem(THEME_STORAGE_KEY, state.theme);
   }
 }
@@ -4115,7 +4121,6 @@ function updateControlState() {
   els.mapLongitude.disabled = busy;
   els.mapRadius.disabled = busy;
   els.openCellIdKey.disabled = busy;
-  els.darkModeToggle.disabled = false;
 }
 
 function setActionMessage(message, tone) {
