@@ -236,22 +236,6 @@ def test_password_changed_on_gateway_replaces_saved_one(monkeypatch, tmp_path) -
     )
 
 
-def test_saving_a_new_password_keeps_the_saver_signed_in(monkeypatch, tmp_path) -> None:
-    main = load_main(monkeypatch, tmp_path, saved_password="old-password")
-    fake_gateway(monkeypatch, main, accepts="new-password")
-
-    with TestClient(main.app) as client:
-        client.post("/api/auth/login", json={"password": "old-password"})
-        saved = client.post(
-            "/api/gateway/login",
-            json={"gateway_password": "new-password"},
-        )
-        status = client.get("/api/status")
-
-    assert saved.status_code == 200
-    assert status.status_code == 200
-
-
 def test_sign_out_clears_the_cookie(monkeypatch, tmp_path) -> None:
     main = load_main(monkeypatch, tmp_path, saved_password=GATEWAY_PASSWORD)
 
@@ -323,3 +307,18 @@ def test_client_address() -> None:
     # A public peer cannot pick its own throttle bucket.
     assert client_address("8.8.8.8", "10.0.0.1") == "8.8.8.8"
     assert client_address(None, None) == "unknown"
+
+
+def test_refused_saved_password_says_how_to_replace_it(monkeypatch, tmp_path) -> None:
+    main = load_main(monkeypatch, tmp_path, saved_password=GATEWAY_PASSWORD)
+
+    async def refused(**_kwargs) -> None:
+        raise GatewayAuthenticationError("Gateway login failed")
+
+    monkeypatch.setattr(main.gateway, "connected_devices", refused)
+    with TestClient(main.app) as client:
+        client.post("/api/auth/login", json={"password": GATEWAY_PASSWORD})
+        response = client.get("/api/gateway/clients")
+
+    assert response.status_code == 409
+    assert "sign out and sign in with the new one" in response.json()["detail"]

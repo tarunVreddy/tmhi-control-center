@@ -300,14 +300,6 @@ class RebootRequest(BaseModel):
     force: bool = False
 
 
-class GatewayTestRequest(BaseModel):
-    gateway_password: str = Field(default="", max_length=512, repr=False)
-
-
-class GatewayLoginRequest(BaseModel):
-    gateway_password: str = Field(..., min_length=1, max_length=512, repr=False)
-
-
 class SettingsUpdateRequest(BaseModel):
     tests_per_hour: int | None = Field(default=None, ge=1, le=720)
 
@@ -365,8 +357,12 @@ def _tests_per_hour_to_interval_seconds(tests_per_hour: int) -> int:
 
 
 def _gateway_exception(exc: Exception) -> HTTPException:
-    status_code = 409 if isinstance(exc, GatewayAuthenticationError) else 502
-    return HTTPException(status_code=status_code, detail=str(exc))
+    if not isinstance(exc, GatewayAuthenticationError):
+        return HTTPException(status_code=502, detail=str(exc))
+    detail = str(exc)
+    if settings.gateway_password and settings.dashboard_auth_enabled:
+        detail += ". If the gateway password changed, sign out and sign in with the new one"
+    return HTTPException(status_code=409, detail=detail)
 
 
 def _overview_has_location(overview: dict[str, Any]) -> bool:
@@ -912,7 +908,7 @@ async def update_restart_schedule(request: RestartScheduleRequest) -> dict[str, 
     if request.days and not settings.gateway_password:
         raise HTTPException(
             status_code=409,
-            detail="Save the gateway admin password before scheduling restarts",
+            detail="Scheduled restarts need the gateway password; set GATEWAY_PASSWORD",
         )
     days = tuple(day for day in WEEKDAYS if day in request.days)
     try:
@@ -1006,82 +1002,6 @@ async def check_now() -> dict[str, Any]:
     return await watchdog.check_once(allow_reboot=False)
 
 
-@app.post("/api/gateway/test")
-async def gateway_test(request: GatewayTestRequest | None = None) -> dict[str, Any]:
-    try:
-        supplied_password = request.gateway_password if request else ""
-        if supplied_password:
-            test_gateway = UnifiedGatewayClient(
-                settings.gateway_base_url,
-                settings.gateway_username,
-                supplied_password,
-                settings.gateway_timeout_seconds,
-                settings.gateway_user_agent,
-            )
-            try:
-                reachable = await test_gateway.is_reachable()
-                if not reachable:
-                    return {
-                        "reachable": False,
-                        "authenticated": False,
-                        "used_supplied_password": True,
-                    }
-                await test_gateway.authenticate()
-                return {
-                    "reachable": True,
-                    "authenticated": True,
-                    "used_supplied_password": True,
-                }
-            finally:
-                await test_gateway.close()
-        return await watchdog.test_gateway_login()
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-
-@app.post("/api/gateway/login", response_model=None)
-async def gateway_login(
-    request: GatewayLoginRequest,
-    http_request: Request,
-) -> JSONResponse | dict[str, Any]:
-    test_gateway = UnifiedGatewayClient(
-        settings.gateway_base_url,
-        settings.gateway_username,
-        request.gateway_password,
-        settings.gateway_timeout_seconds,
-        settings.gateway_user_agent,
-    )
-    try:
-        reachable = await test_gateway.is_reachable()
-        if not reachable:
-            return {
-                "reachable": False,
-                "authenticated": False,
-                "saved": False,
-                "gateway_password_configured": bool(settings.gateway_password),
-                "gateway_password_source": settings.gateway_password_source,
-            }
-        await test_gateway.authenticate()
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    finally:
-        await test_gateway.close()
-
-    await _save_gateway_password(request.gateway_password)
-    response = JSONResponse(
-        {
-            "reachable": True,
-            "authenticated": True,
-            "saved": True,
-            "gateway_password_configured": True,
-            "gateway_password_source": settings.gateway_password_source,
-        }
-    )
-    # A new password invalidates every session, including this one.
-    _set_session_cookie(http_request, response)
-    return response
-
-
 async def _save_gateway_password(password: str) -> None:
     try:
         managed_env.set_value("GATEWAY_PASSWORD", password)
@@ -1096,7 +1016,7 @@ async def _save_gateway_password(password: str) -> None:
     gateway.set_password(password)
     await store.record(
         "gateway_login_saved",
-        "Gateway login saved from dashboard",
+        "Gateway login saved at sign-in",
         {"username": settings.gateway_username},
     )
 

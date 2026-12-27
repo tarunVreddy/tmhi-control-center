@@ -94,8 +94,8 @@ def _setup_steps(
             "gateway-login",
             "Gateway login saved",
             bool(config.get("gateway_password_configured")),
-            "Save the admin password once so Wi-Fi, clients, and reboots work without retyping it.",
-            "Open Settings, save the gateway admin password, then press Test.",
+            "Wi-Fi, clients, and reboots need the gateway admin password.",
+            "Sign in to the dashboard, or set GATEWAY_PASSWORD when sign-in is off.",
             18,
         ),
         _step(
@@ -103,7 +103,7 @@ def _setup_steps(
             "Gateway API reachable",
             detection.get("reachable") is True or status.get("gateway_reachable") is True,
             "The app needs the local gateway API, usually 192.168.12.1 on port 8080.",
-            "Join the gateway LAN/Wi-Fi and verify the gateway host and port in Settings.",
+            "Join the gateway LAN/Wi-Fi and verify GATEWAY_HOST and GATEWAY_PORT.",
             16,
         ),
         _step(
@@ -137,7 +137,7 @@ def _setup_steps(
             "LAN inventory loaded",
             client_count > 0,
             "Connected-device inventory helps catch unknown clients and identify which devices are stressing upload.",
-            "Open Devices and run Reverse Lookup after saving the gateway login.",
+            "Open Devices and run Reverse Lookup.",
             9,
             warn=bool(config.get("gateway_password_configured")) and client_count == 0,
         ),
@@ -146,7 +146,7 @@ def _setup_steps(
             "Watchdog can recover the gateway",
             bool(status.get("watchdog_enabled")) and bool(config.get("gateway_password_configured")),
             "The watchdog reboots the gateway when the internet stays down, which needs the saved login.",
-            "Save the gateway login in Settings and leave WATCHDOG_ENABLED on.",
+            "Sign in to the dashboard once and leave WATCHDOG_ENABLED on.",
             8,
         ),
     ]

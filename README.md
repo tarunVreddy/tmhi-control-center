@@ -107,12 +107,9 @@ another service already uses that port.
 1. Open `http://localhost:8095/` and sign in with the gateway admin password.
    The app checks it against the gateway and saves it; see
    [Dashboard Sign-In](#dashboard-sign-in).
-2. In `Settings`, click `Test` to confirm the app can reach the gateway. With
-   sign-in turned off, enter the password there and click `Save Login` first.
-3. Go to `Dashboard` and click `Refresh`.
-4. Optional: add an OpenCellID API key under `Tower Data` for nearby tower
-   lookups.
-5. Optional: open `Map Center` on the `Signal` page and save a location so tower
+2. Optional: add an OpenCellID API key under `Tower Data` in `Settings` for
+   nearby tower lookups.
+3. Optional: open `Map Center` on the `Signal` page and save a location so tower
    searches start near the gateway.
 
 Most T-Mobile Home Internet gateways use:
@@ -130,8 +127,9 @@ since anyone who can reach them can reboot the gateway or change Wi-Fi settings.
 
 - The password is checked against the saved one, or against the gateway itself
   when none is saved or it was changed on the gateway.
-- A sign-in lasts 30 days and renews while the app is in use. Changing
-  the gateway password signs every browser out.
+- A sign-in lasts 30 days and renews while the app is in use. If you change the
+  password on the gateway, sign out and sign in with the new one. That signs
+  every other browser out.
 - Signing in saves the password in the settings file in the app's data volume, so
   reboots keep working after a restart. It is stored as plain text that only the
   app's user can read, so protect backups of that volume.
@@ -141,7 +139,8 @@ since anyone who can reach them can reboot the gateway or change Wi-Fi settings.
   it beyond your LAN; the session cookie becomes `Secure` when the proxy sends
   `X-Forwarded-Proto: https`.
 - `DASHBOARD_AUTH_ENABLED=false` turns sign-in off for setups where nothing
-  untrusted can reach the dashboard port.
+  untrusted can reach the dashboard port. Set `GATEWAY_PASSWORD` as well, since
+  reboots, Wi-Fi, and the device list need it.
 
 Some models expose the API differently. The app tries common same-host gateway
 API variants when possible.
@@ -223,12 +222,10 @@ history reference.
 `Signal` reads the gateway every 2 seconds while it is open, to help aim and
 place it, and shows the serving cell and nearby OpenCellID towers on a map.
 
-`Settings` holds the gateway login, schedules, watchdog, and tower data key, and
-downloads the redacted support snapshot.
-
-`Settings` stores gateway login, theme preference, tower data, automatic speed
-tests and retention, watchdog settings, and scheduled restarts, with the raw gateway API data in a
-collapsed section at the bottom.
+`Settings` stores the theme preference, tower data key, automatic speed tests and
+retention, watchdog settings, and scheduled restarts. It also downloads the
+redacted support snapshot and shows the raw gateway API data in a collapsed
+section at the bottom.
 
 ## Tower Data
 

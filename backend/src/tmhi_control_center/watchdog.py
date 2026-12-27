@@ -326,7 +326,7 @@ class Watchdog:
         self, *, source: str, force: bool, raise_on_failure: bool
     ) -> dict[str, Any]:
         if not self.settings.gateway_password:
-            raise RebootRefusedError("Save the gateway admin password before rebooting")
+            raise RebootRefusedError("Rebooting needs the gateway password; set GATEWAY_PASSWORD")
         async with self._cycle_lock:
             now = utc_now()
             if not force:
@@ -352,19 +352,6 @@ class Watchdog:
                 raise_on_failure=raise_on_failure,
             )
             return await self.status_snapshot()
-
-    async def test_gateway_login(self) -> dict[str, Any]:
-        reachable = await self.gateway.is_reachable()
-        if not reachable:
-            return {"reachable": False, "authenticated": False}
-        if not self.settings.gateway_password:
-            return {
-                "reachable": True,
-                "authenticated": False,
-                "message": "Gateway is reachable; no password is configured for login testing",
-            }
-        await self.gateway.authenticate()
-        return {"reachable": True, "authenticated": True}
 
     async def _perform_reboot(
         self,

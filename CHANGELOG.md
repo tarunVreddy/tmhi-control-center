@@ -43,8 +43,10 @@ All notable changes to this new project will be documented here.
 
 ### Removed
 
-- Removed the Forget button, the `Remember login` checkbox, and
-  `DELETE /api/gateway/login`.
+- Removed the Gateway Login section from Settings, with `/api/gateway/login` and
+  `/api/gateway/test`. Signing in saves the password; with sign-in turned off, set
+  `GATEWAY_PASSWORD`.
+- Removed the blank theme color swatches from Settings.
 - Removed Dry Run. The watchdog now reboots the gateway for real when the
   internet stays down and a gateway login is saved. A leftover `DRY_RUN` setting
   is ignored; set `WATCHDOG_ENABLED=false` to turn automatic reboots off.

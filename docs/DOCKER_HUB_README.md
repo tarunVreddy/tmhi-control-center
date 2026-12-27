@@ -66,13 +66,9 @@ volumes:
 
 ## First-Time Setup
 
-1. Open the dashboard.
-2. Go to `Settings`.
-3. Save the gateway admin password.
-4. Click `Test`.
-5. Return to `Dashboard` and click `Refresh`.
-6. Optional: add an OpenCellID API key for tower lookups.
-7. Optional: save a map center for more accurate nearby-tower searches.
+1. Open the dashboard and sign in with the gateway admin password.
+2. Optional: add an OpenCellID API key for tower lookups.
+3. Optional: save a map center for more accurate nearby-tower searches.
 
 Most T-Mobile Home Internet gateways use:
 
