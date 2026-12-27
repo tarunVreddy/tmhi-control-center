@@ -4,10 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A local dashboard and watchdog for T-Mobile Home Internet gateways. Two independent clients talk to the gateway's local HTTP API:
-
-- **`backend/`**: a FastAPI app, shipped as a Docker image, that serves the web dashboard and runs 24/7 background jobs (outage watchdog with auto-reboot, telemetry sampling, scheduled speed tests).
-- **`android/`**: a native Kotlin app that talks to the gateway directly from the phone, only while it is open. It has no watchdog, scheduler or reboot automation. It does not share code with the backend, so a gateway parsing change usually has to be made in both `gateway.py` and `android/.../core/GatewayClient.kt`.
+A local dashboard and watchdog for T-Mobile Home Internet gateways. `backend/` is a FastAPI app, shipped as a Docker image, that talks to the gateway's local HTTP API, serves the web dashboard and runs 24/7 background jobs (outage watchdog with auto-reboot, telemetry sampling, scheduled speed tests).
 
 `web/` is an empty placeholder. The real web UI is `backend/src/tmhi_control_center/static/`.
 
@@ -21,8 +18,6 @@ pytest -q backend/tests/test_api.py -k build      # one test by name
 
 docker compose up -d --build                      # build and run from source on :8095 (WEB_PORT overrides)
 docker build -t tmhi-control-center:test .        # image build check
-
-gradle -p android :app:assembleDebug              # Android debug APK (JDK 17, SDK 35, Gradle 8.9)
 ```
 
 There is no linter or formatter configured. CLI diagnostics: `PYTHONPATH=backend/src python -m tmhi_control_center.cli {connectivity|gateway-test|reboot --yes}`, or `tmhi-control-center ...` once the package is installed. Inside the container, `PYTHONPATH` is already `/app/src`.
@@ -35,7 +30,7 @@ There is no linter or formatter configured. CLI diagnostics: `PYTHONPATH=backend
 
 **Sign-in** (`auth.py`): the `RequireSession` middleware returns 401 for every path outside `PUBLIC_PATHS` (`/`, `/healthz`, `/api/version`, `/api/auth/login`, `/static/`) unless the request has a valid `tmhi_session` cookie. Users sign in with the gateway admin password. The cookie's signature also covers that password, so changing the password signs everyone out. `/` serves `static/login.html` until the user is signed in. `DASHBOARD_AUTH_ENABLED=false` turns the gate off. Because of the gate, `curl` against `/api/*` on a deployed instance gets 401.
 
-**Gateway client** (`gateway.py`): `UnifiedGatewayClient` covers the Arcadyan, Sagemcom and Sercomm TMI v1 API (`/TMI/v1/...`) and also detects Nokia CGI gateways. It tries several base URLs and ports (port 80 for G5AR, 8080 for the others) and several path spellings for each endpoint, then remembers which one worked. Basic telemetry (`gateway?get=all|signal`) needs no login. Clients, cell, SIM and Wi-Fi data need a bearer token from `/auth/login`. Login-free telemetry must keep working when no password is saved. The Aim page (`signal_snapshot()`) polls every 2s, so it keeps its own token for the cell endpoint, which is the only source of CQI. It logs in again only when that token is refused, and backs off for 60s if a fresh token fails too. Tests inject `httpx.MockTransport` through the `transport=` argument.
+**Gateway client** (`gateway.py`): `UnifiedGatewayClient` covers the Arcadyan, Sagemcom and Sercomm TMI v1 API (`/TMI/v1/...`) and also detects Nokia CGI gateways. It tries several base URLs and ports (port 80 for G5AR, 8080 for the others) and several path spellings for each endpoint, then remembers which one worked. Basic telemetry (`gateway?get=all|signal`) needs no login. Clients, cell, SIM and Wi-Fi data need a bearer token from `/auth/login`. Login-free telemetry must keep working when no password is saved. The Aim page (`signal_snapshot()`) polls every 2s, so it keeps its own token for the cell endpoint, which is the only source of CQI. It logs in again only when that token is refused, and backs off for 60s if a fresh token fails too. `docs/GATEWAY_WIFI_API.md` covers Wi-Fi config calls the app does not use, such as reading and restoring passwords. Tests inject `httpx.MockTransport` through the `transport=` argument.
 
 **Watchdog** (`watchdog.py`): a state machine driven by `ConnectivityChecker` probes, with a startup grace period, a failure threshold, a post-reboot grace period, a cooldown and a 24h reboot cap. `DRY_RUN=true` is the default and makes the watchdog's automatic reboots record `reboot_dry_run` events in place of rebooting. It does not affect manual reboots (the dashboard button, `POST /api/reboot` and `cli reboot --yes`), which always go live but still respect the cooldown and 24h cap unless forced. When a gateway reboots, probes keep failing for a while (the grace and cooldown windows), so these safeguards must not be loosened casually.
 
@@ -64,4 +59,4 @@ The API tests (`test_api.py`) use `load_main(monkeypatch, tmp_path)`. It points 
 
 ## Repo and CI
 
-This repo is a fork of kevin1724/tmhi-control-center. CI (`.github/workflows/docker-publish.yml`) runs pytest on Python 3.11 and 3.12, builds the image on PRs and publishes to Docker Hub from `main`. `android-apk.yml` builds the debug APK when `android/**` changes.
+This repo is a fork of kevin1724/tmhi-control-center. CI (`.github/workflows/docker-publish.yml`) runs pytest on Python 3.11 and 3.12, builds the image on PRs and publishes to Docker Hub from `main`.

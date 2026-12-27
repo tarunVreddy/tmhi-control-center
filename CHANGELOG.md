@@ -33,13 +33,12 @@ All notable changes to this new project will be documented here.
   and redacted troubleshooting export.
 - Added a dedicated web Homelab page with setup checklist, signal/antenna coach,
   router offload/SQM playbook, and snapshot download.
-- Added a native Android Lab tab with setup, signal, playbook, and encrypted
-  Wi-Fi recovery guidance.
-- Added a phone-local Android Wi-Fi recovery vault for gateway-exposed SSIDs and
-  unmasked credentials, protected with Android Keystore encryption.
 
 ### Removed
 
+- Removed the native Android app and its APK build workflow. The web dashboard
+  works on phones. `docs/GATEWAY_WIFI_API.md` records the Wi-Fi backup calls
+  only that app used.
 - Removed the G4AR Docker Lab: its Settings and Homelab sections, recovery
   bundles, root research and USB-C probes, flash gate, `/health`, `/modem/*` and
   `/g4ar/*` endpoints, `ADVANCED_*` and `FIRMWARE_BACKUP_DIR` settings, and
@@ -68,18 +67,9 @@ All notable changes to this new project will be documented here.
   memory usage bounded for larger tests.
 - Moved automatic speed-test scheduling, test size, retention, traffic
   estimates, and save controls from the dashboard into Settings.
-- Matched the Android interface to the web dashboard's visual system with the
-  same neutral surfaces, dark navigation, magenta section labels, compact
-  metric grids, and 8px bordered panels.
-- Reduced Android screen density with expandable connection, radio, Wi-Fi,
-  tower, setup, playbook, security, and owner-lab sections plus compact
-  connected-device rows.
 - Reworked the web dashboard into a denser health view with radio mode,
   temperature availability, uptime, connected-device count, live radio cards,
   and compact mobile navigation.
-- Reworked Android around a five-destination icon navigation bar, moved manual
-  diagnostics into Profile, encrypted saved secrets, and removed the obsolete
-  Android local-adapter workflow.
 - Replaced the 30-second full-page refresh with a visibility-aware, one-minute
   status and gateway telemetry poll.
 - Renamed the Python package path to `backend/src/tmhi_control_center/`.
