@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import os
 import re
 from dataclasses import dataclass, field
@@ -10,8 +9,6 @@ from zoneinfo import ZoneInfo
 
 from .credentials import DEFAULT_MANAGED_ENV_PATH, ManagedEnvFile
 
-
-logger = logging.getLogger(__name__)
 
 DEFAULT_PROBE_URLS = (
     "https://connectivitycheck.gstatic.com/generate_204",
@@ -114,7 +111,6 @@ class Settings:
     telemetry_sample_interval_seconds: int = 60
 
     watchdog_enabled: bool = True
-    dry_run: bool = True
     check_interval_seconds: int = 20
     failure_threshold_seconds: int = 180
     startup_grace_seconds: int = 60
@@ -268,7 +264,6 @@ class Settings:
                 managed_values, "RESTART_SCHEDULE_TIMEZONE", "UTC"
             ),
             watchdog_enabled=_bool(managed_values, "WATCHDOG_ENABLED", True),
-            dry_run=_bool(managed_values, "DRY_RUN", True),
             check_interval_seconds=_int(
                 managed_values,
                 "CHECK_INTERVAL_SECONDS",
@@ -326,13 +321,6 @@ class Settings:
             log_level=_env(managed_values, "LOG_LEVEL", "INFO").upper(),
         )
         settings.validate()
-        if not settings.dry_run and not settings.gateway_password:
-            # Forgetting the login leaves a saved DRY_RUN=false behind. Refusing
-            # to start would take down the dashboard needed to log in again.
-            logger.warning(
-                "DRY_RUN=false needs a saved gateway password; starting in Dry Run"
-            )
-            settings.dry_run = True
         return settings
 
     def validate(self) -> None:
@@ -443,7 +431,6 @@ class Settings:
                 "timezone": self.restart_schedule_timezone,
             },
             "watchdog_enabled": self.watchdog_enabled,
-            "dry_run": self.dry_run,
             "dashboard_auth_enabled": self.dashboard_auth_enabled,
             "check_interval_seconds": self.check_interval_seconds,
             "tests_per_hour": round(3600 / self.check_interval_seconds),

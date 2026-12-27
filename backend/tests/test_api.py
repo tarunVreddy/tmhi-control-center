@@ -145,7 +145,6 @@ def test_homelab_snapshot_includes_readiness_and_masks_identifiers(
             return {
                 "internet_online": True,
                 "gateway_reachable": True,
-                "dry_run": True,
                 "watchdog_enabled": True,
             }
 
@@ -193,6 +192,7 @@ def test_homelab_snapshot_includes_readiness_and_masks_identifiers(
         async def close(self) -> None:
             pass
 
+    main.settings.gateway_password = "saved-password"
     with TestClient(main.app) as client:
         original_gateway = main.gateway
         original_watchdog = main.watchdog
@@ -207,7 +207,8 @@ def test_homelab_snapshot_includes_readiness_and_masks_identifiers(
     assert response.status_code == 200
     payload = response.json()
     assert payload["insights"]["readiness"]["score"] > 50
-    assert payload["config"]["gateway_password_configured"] is False
+    assert "saved-password" not in response.text
+    assert payload["config"]["gateway_password_configured"] is True
     assert payload["clients"]["count"] == 1
     # The export is for sharing, so it masks what the dashboard shows in full.
     nas = payload["clients"]["devices"][0]
@@ -254,20 +255,17 @@ def test_homelab_snapshot_leaves_out_the_home_location(monkeypatch, tmp_path) ->
     assert config.json()["map"]["latitude"] == 40.123456
 
 
-def test_starts_in_dry_run_when_live_without_a_password(monkeypatch, tmp_path) -> None:
-    env_path = tmp_path / "control-center.env"
-    env_path.write_text("DRY_RUN=false\nGATEWAY_PASSWORD=\n", encoding="utf-8")
-    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "control-center.db"))
-    monkeypatch.setenv("WATCHDOG_ENV_PATH", str(env_path))
-    monkeypatch.setenv("WATCHDOG_ENABLED", "true")
-    for name in ("GATEWAY_PASSWORD", "GATEWAY_PASSWORD_FILE", "DRY_RUN"):
-        monkeypatch.delenv(name, raising=False)
+def test_starts_without_a_password_and_ignores_a_leftover_dry_run(
+    monkeypatch, tmp_path
+) -> None:
+    (tmp_path / "control-center.env").write_text(
+        "DRY_RUN=true\nGATEWAY_PASSWORD=\n", encoding="utf-8"
+    )
+    main = load_main(monkeypatch, tmp_path)
 
-    settings = Settings.from_env()
-
-    assert settings.dry_run is True
-    # The saved choice is kept for once a password is saved again.
-    assert "DRY_RUN=false\n" in env_path.read_text(encoding="utf-8")
+    with TestClient(main.app) as client:
+        assert "dry_run" not in client.get("/api/config").json()
+        assert "dry_run" not in client.get("/api/status").json()
 
 
 def test_map_refresh_reuses_a_fresh_overview(monkeypatch, tmp_path) -> None:
@@ -783,7 +781,7 @@ def test_gateway_login_clear_removes_saved_password(monkeypatch, tmp_path) -> No
     assert main.gateway._password == ""
 
 
-def test_settings_update_saves_dry_run_and_frequency(monkeypatch, tmp_path) -> None:
+def test_settings_update_saves_frequency(monkeypatch, tmp_path) -> None:
     main = load_main(monkeypatch, tmp_path)
     env_path = tmp_path / "control-center.env"
     main.settings.gateway_password = "saved-password"
@@ -791,32 +789,16 @@ def test_settings_update_saves_dry_run_and_frequency(monkeypatch, tmp_path) -> N
     with TestClient(main.app) as client:
         response = client.post(
             "/api/settings",
-            json={"dry_run": False, "tests_per_hour": 120},
+            json={"tests_per_hour": 120},
         )
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["dry_run"] is False
     assert payload["tests_per_hour"] == 120
     assert payload["check_interval_seconds"] == 30
-    assert main.settings.dry_run is False
     assert main.settings.check_interval_seconds == 30
     saved_settings = env_path.read_text(encoding="utf-8")
-    assert "DRY_RUN=false\n" in saved_settings
     assert "CHECK_INTERVAL_SECONDS=30\n" in saved_settings
-
-
-def test_settings_update_requires_password_before_live_reboots(
-    monkeypatch,
-    tmp_path,
-) -> None:
-    main = load_main(monkeypatch, tmp_path)
-
-    with TestClient(main.app) as client:
-        response = client.post("/api/settings", json={"dry_run": False})
-
-    assert response.status_code == 409
-    assert main.settings.dry_run is True
 
 
 def test_speed_test_schedule_and_manual_run(monkeypatch, tmp_path) -> None:
@@ -884,7 +866,7 @@ def test_events_endpoint_defaults_to_ten_and_honors_larger_limits(monkeypatch, t
 
     with TestClient(main.app) as client:
         for index in range(12):
-            client.post("/api/settings", json={"dry_run": True, "tests_per_hour": index + 1})
+            client.post("/api/settings", json={"tests_per_hour": index + 1})
         default = client.get("/api/events")
         larger = client.get("/api/events?limit=500")
         too_large = client.get("/api/events?limit=501")

@@ -788,10 +788,9 @@
 
               <fieldset class="tool-group settings-card">
                 <legend>Watchdog</legend>
-                <label class="switch-row">
-                  <span>Dry run</span>
-                  <input id="dryRunToggle" type="checkbox" />
-                </label>
+                <p id="watchdogNote" class="muted">
+                  Reboots the gateway when the internet stays down.
+                </p>
                 <label class="field">
                   <span>Checks per hour</span>
                   <input id="testFrequency" type="number" min="1" max="720" step="1" />
@@ -824,9 +823,9 @@
                   <span id="restartScheduleDetail">Choose at least one day to turn them on.</span>
                 </div>
                 <p class="privacy-note">
-                  The internet drops for a few minutes during each restart. These restarts are real
-                  even with Dry Run on. One is skipped if the gateway restarted recently or has
-                  reached its daily restart limit.
+                  The internet drops for a few minutes during each restart. One is
+                  skipped if the gateway restarted recently or has reached its daily restart
+                  limit.
                 </p>
               </fieldset>
 

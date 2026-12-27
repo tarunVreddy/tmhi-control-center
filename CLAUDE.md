@@ -32,9 +32,9 @@ There is no linter or formatter configured. CLI diagnostics: `PYTHONPATH=backend
 
 **Gateway client** (`gateway.py`): `UnifiedGatewayClient` covers the Arcadyan, Sagemcom and Sercomm TMI v1 API (`/TMI/v1/...`) and also detects Nokia CGI gateways. It tries several base URLs and ports (port 80 for G5AR, 8080 for the others) and several path spellings for each endpoint, then remembers which one worked. Basic telemetry (`gateway?get=all|signal`) needs no login. Clients, cell, SIM and Wi-Fi data need a bearer token from `/auth/login`. Login-free telemetry must keep working when no password is saved. The Signal page (`signal_snapshot()`) polls every 2s, so it keeps its own token for the cell endpoint, which is the only source of CQI. It logs in again only when that token is refused, and backs off for 60s if a fresh token fails too. `docs/GATEWAY_WIFI_API.md` covers Wi-Fi config calls the app does not use, such as reading and restoring passwords. Tests inject `httpx.MockTransport` through the `transport=` argument.
 
-**Watchdog** (`watchdog.py`): a state machine driven by `ConnectivityChecker` probes, with a startup grace period, a failure threshold, a post-reboot grace period, a cooldown and a 24h reboot cap. `DRY_RUN=true` is the default and makes the watchdog's automatic reboots record `reboot_dry_run` events in place of rebooting. It does not affect manual reboots (the dashboard button, `POST /api/reboot` and `cli reboot --yes`), which always go live but still respect the cooldown and 24h cap unless forced. When a gateway reboots, probes keep failing for a while (the grace and cooldown windows), so these safeguards must not be loosened casually.
+**Watchdog** (`watchdog.py`): a state machine driven by `ConnectivityChecker` probes, with a startup grace period, a failure threshold, a post-reboot grace period, a cooldown and a 24h reboot cap. Automatic reboots are live whenever a gateway password is saved; `WATCHDOG_ENABLED=false` is the only off switch. Manual reboots (the dashboard button and `POST /api/reboot`) respect the cooldown and 24h cap unless forced. When a gateway reboots, probes keep failing for a while (the grace and cooldown windows), so these safeguards must not be loosened casually.
 
-**Scheduled restarts** (`restart_schedule.py`): restarts the gateway on chosen weekdays at a wall-clock time in a named time zone. No days means off. Like manual reboots they ignore Dry Run, but they always respect the cooldown and 24h cap. Each time is marked handled in `app_meta` before the reboot is sent, so it is tried at most once, and a time missed by more than 10 minutes is dropped.
+**Scheduled restarts** (`restart_schedule.py`): restarts the gateway on chosen weekdays at a wall-clock time in a named time zone. No days means off. They always respect the cooldown and 24h cap. Each time is marked handled in `app_meta` before the reboot is sent, so it is tried at most once, and a time missed by more than 10 minutes is dropped.
 
 **Storage** (`storage.py`): a single SQLite file (`/data/control-center.db`) holds the events (1-year retention), compact telemetry snapshots (14-day retention), speed-test history and connection history. `connection.py` derives connection-change and outage events from those snapshots.
 
@@ -52,7 +52,7 @@ The API tests (`test_api.py`) use `load_main(monkeypatch, tmp_path)`. It points 
 
 ## Project rules (from CONTRIBUTING / PR template)
 
-- Keep gateway automation safe by default, and keep `DRY_RUN=true` as the default.
+- Keep gateway automation safe by default.
 - Changes to outage detection, reboot limits, cooldowns, authentication or gateway requests need tests.
 - Add support for a new gateway only once its API behavior is understood and can fail safely. Do not add aggressive endpoint fuzzing or access-control bypasses.
 - PRs should say which physical gateway model was tested, or "Not tested on physical hardware".

@@ -14,4 +14,4 @@ For a security-sensitive issue, contact the repository owner privately through t
 - Do not expose the dashboard or API directly to the public internet.
 - Keep `/data/control-center.env`, Docker secrets, and saved gateway credential files private.
 - Run one control-center instance per gateway.
-- Test with `DRY_RUN=true` before enabling real reboots.
+- Automatic reboots start once the gateway login is saved. Set `WATCHDOG_ENABLED=false` first if you do not want them.

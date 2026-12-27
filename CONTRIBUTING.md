@@ -26,7 +26,6 @@ are configured in the GitHub repository.
 - Keep the gateway automation safe by default.
 - Add or update tests when changing outage detection, reboot limits, cooldowns, authentication, or gateway requests.
 - Never include gateway passwords, API tokens, bearer tokens, cookies, Wi-Fi credentials, or unsanitized logs.
-- Preserve `DRY_RUN=true` as the example/default first-deployment setting.
 - Explain which physical gateway model was tested, when applicable.
 
 ## Gateway support

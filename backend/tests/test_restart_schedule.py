@@ -21,7 +21,6 @@ MONDAY_4AM = datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc)
 async def _scheduler(tmp_path, gateway, **overrides):
     values = {
         "gateway_password": "secret",
-        "dry_run": True,
         "restart_schedule_days": ("mon", "thu"),
         "restart_schedule_time": "04:00",
         "restart_schedule_timezone": "America/Chicago",
@@ -41,7 +40,7 @@ async def _kinds(store) -> list[str]:
     return [event["kind"] for event in await store.recent(50)]
 
 
-async def test_restarts_once_on_a_chosen_day_even_in_dry_run(tmp_path) -> None:
+async def test_restarts_once_on_a_chosen_day(tmp_path) -> None:
     gateway = FakeGateway()
     scheduler, store = await _scheduler(tmp_path, gateway)
 

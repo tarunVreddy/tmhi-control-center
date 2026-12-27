@@ -146,7 +146,6 @@ const ids = [
   "cqiTrendChart",
   "darkModeToggle",
   "downloadSnapshotButton",
-  "dryRunToggle",
   "errorBanner",
   "eventsList",
   "activityFilters",
@@ -253,6 +252,7 @@ const ids = [
   "uptimeMetric",
   "useBrowserLocationButton",
   "useGatewayLocationButton",
+  "watchdogNote",
   "watchdogPhaseTag",
   "wifiDetails",
   "wifiRadioToggle",
@@ -2568,7 +2568,7 @@ function renderDetailList(container, data, emptyText) {
 
 function renderControls() {
   if (state.config) {
-    els.dryRunToggle.checked = Boolean(state.config.dry_run);
+    setText(els.watchdogNote, watchdogNote(state.config));
     els.testFrequency.value = String(state.config.tests_per_hour || 180);
   }
   renderWifiControls();
@@ -2591,6 +2591,20 @@ function renderControls() {
   }
 
   updateControlState();
+}
+
+function watchdogNote(config) {
+  if (!config.watchdog_enabled) {
+    return "Automatic reboots are off because WATCHDOG_ENABLED is false.";
+  }
+  if (!config.gateway_password_configured) {
+    return "Save the gateway login so the gateway can be rebooted when the internet stays down.";
+  }
+  const wait = formatOutageDuration(config.reboot_cooldown_seconds);
+  return (
+    `Reboots the gateway when the internet has been down for ${formatOutageDuration(config.failure_threshold_seconds)}, ` +
+    `at most once every ${wait} and ${config.max_reboots_per_24h} times in 24 hours.`
+  );
 }
 
 function restartDayInputs() {
@@ -3970,18 +3984,10 @@ async function saveSettings() {
     return;
   }
 
-  if (!els.dryRunToggle.checked && !state.config?.gateway_password_configured) {
-    activateView("settings", { refreshMap: false });
-    setActionMessage("Save the gateway admin password before turning Dry Run off.", "error");
-    els.gatewayPassword.focus();
-    return;
-  }
-
   await runAction("Saving settings.", async () => {
     state.config = await api("/api/settings", {
       method: "POST",
       body: {
-        dry_run: els.dryRunToggle.checked,
         tests_per_hour: testsPerHour,
       },
     });
@@ -4209,7 +4215,6 @@ function updateControlState() {
   els.rememberPassword.disabled = busy;
   els.wifiSsid.disabled = busy || !configured;
   els.wifiRadioToggle.disabled = busy || !configured;
-  els.dryRunToggle.disabled = busy;
   els.testFrequency.disabled = busy;
   els.forceReboot.disabled = busy;
   els.mapRefreshButton.disabled = busy;
@@ -4288,7 +4293,7 @@ function toneFromPhase(phase) {
   if (phase === "online") {
     return "good";
   }
-  if (phase.includes("grace") || phase.includes("cooldown") || phase.includes("dry_run")) {
+  if (phase.includes("grace") || phase.includes("cooldown") || phase === "login_needed") {
     return "warn";
   }
   if (phase.includes("error") || phase.includes("failed") || phase.includes("outage")) {

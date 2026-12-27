@@ -143,10 +143,10 @@ def _setup_steps(
         ),
         _step(
             "watchdog-policy",
-            "Watchdog policy reviewed",
-            bool(status.get("dry_run")) or bool(config.get("gateway_password_configured")),
-            "Dry Run keeps reboot automation safe until the gateway login and recovery behavior have been tested.",
-            "Keep Dry Run on until manual checks and reboot recovery look predictable.",
+            "Watchdog can recover the gateway",
+            bool(status.get("watchdog_enabled")) and bool(config.get("gateway_password_configured")),
+            "The watchdog reboots the gateway when the internet stays down, which needs the saved login.",
+            "Save the gateway login in Settings and leave WATCHDOG_ENABLED on.",
             8,
         ),
     ]
@@ -315,11 +315,11 @@ def _homelab_cards(
         },
         {
             "title": "Recovery discipline",
-            "tone": "warn" if status.get("dry_run") else "good",
-            "summary": "Keep changes reversible: backup configs, export snapshots, and avoid live reboot automation until recovery is proven.",
+            "tone": "good" if status.get("watchdog_enabled") else "warn",
+            "summary": "Keep changes reversible: backup configs and export snapshots.",
             "actions": [
                 "Download a snapshot before making changes.",
-                "Keep Dry Run on during first setup.",
+                "Test a manual reboot once, so automatic recovery is no surprise.",
                 "Power the gateway and router from a UPS if possible.",
             ],
         },

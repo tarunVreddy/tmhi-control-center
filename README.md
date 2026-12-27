@@ -169,8 +169,8 @@ Common settings:
 | `SPEEDTEST_RETENTION_DAYS` | `730` | Keep speed-test history for 30 to 730 days |
 | `TELEMETRY_COLLECTION_ENABLED` | `true` | Collect signal history in Docker without an open browser |
 | `TELEMETRY_SAMPLE_INTERVAL_SECONDS` | `60` | Background gateway signal sample interval, from 30 to 3,600 seconds |
-| `DRY_RUN` | `true` | Prevent the watchdog's automatic reboots while testing |
-| `RESTART_SCHEDULE_DAYS` | empty | Days to restart the gateway, such as `mon,thu`; live even in Dry Run |
+| `WATCHDOG_ENABLED` | `true` | Reboot the gateway automatically when the internet stays down; `false` turns this off |
+| `RESTART_SCHEDULE_DAYS` | empty | Days to restart the gateway, such as `mon,thu` |
 | `RESTART_SCHEDULE_TIME` | `04:00` | 24-hour restart time |
 | `RESTART_SCHEDULE_TIMEZONE` | `UTC` | Time zone name for the restart time; the dashboard fills it in |
 
@@ -242,13 +242,12 @@ save the gateway's actual latitude and longitude in `Map Center`.
 
 The watchdog checks internet connectivity with multiple probes and records the
 results. Reboot actions are guarded by grace periods, cooldowns, daily reboot
-limits, and `DRY_RUN`.
+limits.
 
-`DRY_RUN` applies only to the watchdog's automatic reboots. The dashboard's
-Reboot button and `reboot --yes` always send a live reboot request, still
-subject to the cooldown and daily limit unless forced.
-
-Keep `DRY_RUN=true` until gateway login and reboot behavior have been tested.
+Automatic reboots start once the gateway login is saved. Set
+`WATCHDOG_ENABLED=false` to turn them off; the dashboard's Reboot button and
+scheduled restarts keep working. The button follows the cooldown and daily limit
+unless forced.
 
 ## Diagnostic Commands
 
