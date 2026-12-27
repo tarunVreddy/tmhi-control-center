@@ -1,8 +1,11 @@
+import json
+
 import httpx
 import pytest
 
 from tmhi_control_center.gateway import (
     GatewayAuthenticationError,
+    GatewayError,
     UnifiedGatewayClient,
     _sections_from_payload,
     redact_for_sharing,
@@ -1023,3 +1026,62 @@ async def test_unreachable_gateway_is_given_up_on_quickly() -> None:
     # not answer cannot do better, and the watchdog waits for all of this.
     assert len(attempts) == 3
     assert sum(timeout for _, timeout in attempts) <= 15
+
+
+def _two_network_gateway(posted: list[dict]) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/auth/login"):
+            return httpx.Response(200, json={"auth": {"token": "abc123"}})
+        if request.url.params.get("set") == "ap":
+            posted.append(json.loads(request.content))
+            return httpx.Response(200, json={})
+        return httpx.Response(
+            200,
+            json={
+                "2.4ghz": {"isRadioEnabled": True},
+                "ssids": [
+                    {"ssidName": "Home", "wpaKey": "home-key", "2.4ghzSsid": True},
+                    {"ssidName": "Home", "wpaKey": "home-key", "5.0ghzSsid": True},
+                    {"ssidName": "Visitors", "wpaKey": "guest-key", "guest": True},
+                ],
+            },
+        )
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.parametrize(
+    ("current", "expected"),
+    [
+        (None, ["NewNet", "NewNet", "Visitors"]),
+        ("Home", ["NewNet", "NewNet", "Visitors"]),
+        ("Visitors", ["Home", "Home", "NewNet"]),
+    ],
+)
+async def test_rename_leaves_other_networks_alone(current, expected) -> None:
+    posted: list[dict] = []
+    client = UnifiedGatewayClient(
+        "http://192.168.12.1/TMI/v1", "admin", "secret", transport=_two_network_gateway(posted)
+    )
+    try:
+        await client.update_wifi(ssid="NewNet", current_ssid=current)
+    finally:
+        await client.close()
+
+    [payload] = posted
+    assert [entry["ssidName"] for entry in payload["ssids"]] == expected
+    assert [entry["wpaKey"] for entry in payload["ssids"]] == ["home-key", "home-key", "guest-key"]
+
+
+async def test_rename_of_a_network_that_is_gone_changes_nothing() -> None:
+    posted: list[dict] = []
+    client = UnifiedGatewayClient(
+        "http://192.168.12.1/TMI/v1", "admin", "secret", transport=_two_network_gateway(posted)
+    )
+    try:
+        with pytest.raises(GatewayError, match="Refresh"):
+            await client.update_wifi(ssid="NewNet", current_ssid="Renamed elsewhere")
+    finally:
+        await client.close()
+
+    assert posted == []

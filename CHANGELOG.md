@@ -52,8 +52,9 @@ All notable changes to this new project will be documented here.
   tower distances, and unmasked identifiers in its raw gateway data.
 - Fixed startup failing when Dry Run was off and no gateway password was saved.
   The app now starts in Dry Run so the login can be saved again.
-- Fixed renaming the gateway Wi-Fi also enabling disabled networks and
-  broadcasting hidden ones.
+- Fixed renaming the gateway Wi-Fi also renaming every other network, enabling
+  disabled ones, and broadcasting hidden ones.
+- Fixed the event log growing forever. Events are now removed after a year.
 - Fixed slow outage detection when the gateway does not answer: connection
   attempts now stop after 5 seconds instead of 15, once per port.
 - Fixed a gateway-side reboot failure being reported as a refused request.

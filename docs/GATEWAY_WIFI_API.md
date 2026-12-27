@@ -48,9 +48,10 @@ A TMO-G5AR returns this shape. The values here are examples:
   accepted the key names `password`, `passphrase`, `wpaPassphrase`,
   `preSharedKey`, `psk`, `securityKey` and `wifiPassword`.
 - **Setting the Wi-Fi password.** Write a new `wpaKey` in the `set=ap` body.
-- **Changing one network at a time.** The dashboard's rename writes the same name
-  to every entry in `ssids`. The Android restore changed only the entry it had
-  matched to a saved one: by position in the payload, then band, then name.
+- **Changing any network.** The dashboard renames only the entries that have the
+  name it shows, which is the first network's. The Android restore could change
+  every network, matching each saved one by position in the payload, then band,
+  then name.
 
 ## Writing Safely
 

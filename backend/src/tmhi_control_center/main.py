@@ -357,6 +357,8 @@ class SpeedTestSettingsUpdateRequest(BaseModel):
 
 class WifiUpdateRequest(BaseModel):
     ssid: str | None = Field(default=None, min_length=1, max_length=32)
+    # The network to rename; the first one when left out.
+    current_ssid: str | None = Field(default=None, max_length=64)
     radio_enabled: bool | None = None
 
 
@@ -856,6 +858,7 @@ async def gateway_wifi_update(request: WifiUpdateRequest) -> dict[str, Any]:
     try:
         result = await gateway.update_wifi(
             ssid=request.ssid,
+            current_ssid=request.current_ssid,
             radio_enabled=request.radio_enabled,
         )
     except GatewayError as exc:

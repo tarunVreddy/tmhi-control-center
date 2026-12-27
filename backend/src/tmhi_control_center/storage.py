@@ -16,6 +16,8 @@ DEFAULT_RECENT_EVENTS = 10
 # The Stability tab's activity log asks for a few hundred; matches the API's cap.
 MAX_RECENT_EVENTS = 500
 TELEMETRY_RETENTION_DAYS = 14
+# Well past the longest look-back, the Stability tab's 90 days plus 30 for IPv6.
+EVENT_RETENTION_DAYS = 365
 MAX_TELEMETRY_POINTS = 2000
 MIN_SPEED_TEST_RETENTION_DAYS = 30
 SPEED_TEST_RETENTION_DAYS = 730
@@ -149,12 +151,16 @@ class EventStore:
     ) -> None:
         timestamp = timestamp or datetime.now(timezone.utc)
         details_json = json.dumps(details or {}, separators=(",", ":"), default=str)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=EVENT_RETENTION_DAYS)
 
         def _record() -> None:
             with self._connect() as connection:
                 connection.execute(
                     "INSERT INTO events(timestamp, kind, message, details_json) VALUES (?, ?, ?, ?)",
                     (timestamp.timestamp(), kind, message, details_json),
+                )
+                connection.execute(
+                    "DELETE FROM events WHERE timestamp < ?", (cutoff.timestamp(),)
                 )
 
         async with self._lock:

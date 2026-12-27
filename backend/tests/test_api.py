@@ -613,7 +613,8 @@ def test_gateway_wifi_update_endpoint_records_event(monkeypatch, tmp_path) -> No
     main = load_main(monkeypatch, tmp_path)
 
     class FakeGateway:
-        async def update_wifi(self, *, ssid=None, radio_enabled=None):
+        async def update_wifi(self, *, ssid=None, current_ssid=None, radio_enabled=None):
+            assert current_ssid == "OldNet"
             return {
                 "accepted": True,
                 "source": "/network/configuration/v2?set=ap",
@@ -633,7 +634,7 @@ def test_gateway_wifi_update_endpoint_records_event(monkeypatch, tmp_path) -> No
         try:
             response = client.post(
                 "/api/gateway/wifi",
-                json={"ssid": "NewNet", "radio_enabled": False},
+                json={"ssid": "NewNet", "current_ssid": "OldNet", "radio_enabled": False},
             )
             events = client.get("/api/events")
         finally:
