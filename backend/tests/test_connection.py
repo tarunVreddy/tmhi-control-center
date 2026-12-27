@@ -21,7 +21,11 @@ from tmhi_control_center.watchdog import Watchdog
 from test_watchdog import FakeChecker, FakeGateway
 
 
-T0 = datetime(2026, 10, 5, 6, 0, tzinfo=timezone.utc)
+# Recent, because stored snapshots are pruned after 14 days; 06:00 UTC, because
+# some tests group outages by hour of day.
+T0 = (datetime.now(timezone.utc) - timedelta(days=2)).replace(
+    hour=6, minute=0, second=0, microsecond=0
+)
 
 
 def snapshot(

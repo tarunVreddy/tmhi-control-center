@@ -43,13 +43,6 @@ INTERVAL_CADENCE_MINUTES = {
     "every_6_hours": 360,
     "every_12_hours": 720,
 }
-SPEEDTEST_CADENCES = {
-    "disabled",
-    "daily",
-    "weekly",
-    "monthly",
-    *INTERVAL_CADENCE_MINUTES,
-}
 SPEEDTEST_PROFILES: dict[str, dict[str, Any]] = {
     "gentle": {
         "label": "Gentle",

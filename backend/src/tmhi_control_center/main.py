@@ -765,7 +765,9 @@ async def gateway_map(
     errors: list[str] = []
     notices: list[str] = []
     try:
-        overview = await gateway.overview()
+        # A page refresh asks for the overview and the map together; sharing one
+        # read spares the gateway a second login.
+        overview = await telemetry_collector.collect_once(max_age_seconds=15)
     except Exception as exc:
         logger.exception("Gateway map overview failed")
         overview = {}
@@ -1110,6 +1112,9 @@ async def gateway_login_clear() -> dict[str, Any]:
 async def reboot(request: RebootRequest) -> dict[str, Any]:
     try:
         return await watchdog.manual_reboot(force=request.force)
+    except GatewayError as exc:
+        # Also a RuntimeError, but the gateway failed; no safeguard refused.
+        raise _gateway_exception(exc) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:

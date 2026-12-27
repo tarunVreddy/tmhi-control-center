@@ -51,7 +51,14 @@ IDENTIFIER_KEY_FRAGMENTS = (
     "mac",
     "bssid",
 )
+# Coordinates place the household, so sharing drops them. Distances go too: with
+# a public tower location, they give the same answer.
+LOCATION_KEYS = frozenset(
+    {"latitude", "longitude", "lat", "lon", "lng", "gpslatitude", "gpslongitude", "distancekm"}
+)
 VENDOR_LOOKUP_INTERVAL_SECONDS = 1.1
+# The gateway is on the LAN: it accepts a connection promptly or not at all.
+CONNECT_TIMEOUT_SECONDS = 5.0
 # Anything shaped like an IPv6 address or prefix; each match is confirmed with
 # ipaddress before it is redacted, so times and masked MACs are left alone.
 IPV6_CANDIDATE_PATTERN = re.compile(r"[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:/\d{1,3})?")
@@ -260,7 +267,10 @@ class UnifiedGatewayClient:
         self._password = password
         self._client = httpx.AsyncClient(
             base_url=self.base_url,
-            timeout=httpx.Timeout(timeout_seconds),
+            timeout=httpx.Timeout(
+                timeout_seconds,
+                connect=min(CONNECT_TIMEOUT_SECONDS, timeout_seconds),
+            ),
             follow_redirects=True,
             trust_env=False,
             headers={
@@ -656,6 +666,10 @@ class UnifiedGatewayClient:
             for info_path in self.INFO_PATHS:
                 try:
                     response = await self._client.get(_endpoint_url(base_url, info_path))
+                except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                    # Nothing answers on this port, so its other path won't either.
+                    errors.append(f"{base_url}: {type(exc).__name__}: {exc}")
+                    break
                 except (httpx.HTTPError, OSError) as exc:
                     errors.append(f"{base_url}: {type(exc).__name__}: {exc}")
                     continue
@@ -851,7 +865,7 @@ class UnifiedGatewayClient:
                     "been accepted, so the watchdog entered reboot grace to avoid a loop."
                 ),
             )
-        except (httpx.ConnectError, OSError) as exc:
+        except (httpx.ConnectError, httpx.ConnectTimeout, OSError) as exc:
             raise GatewayUnavailableError(
                 f"Could not connect to the gateway reboot API: {type(exc).__name__}"
             ) from exc
@@ -2282,8 +2296,8 @@ def redact_for_sharing(value: Any, *, key: str = "") -> Any:
     """Mask identifiers and addresses in a payload meant to leave the owner.
 
     Credentials are dropped, identifiers keep their last four characters, MACs
-    keep their vendor prefix, and IPv6 addresses (which pin down the household's
-    delegated prefix) are dropped entirely.
+    keep their vendor prefix, and coordinates and IPv6 addresses (which pin down
+    the household's delegated prefix) are dropped entirely.
     """
     normalized = _normalize_key(key)
     # Flags such as gateway_password_configured say nothing secret.
@@ -2291,11 +2305,18 @@ def redact_for_sharing(value: Any, *, key: str = "") -> Any:
         return "[redacted]"
     if "ipv6" in normalized and not isinstance(value, bool) and value is not None:
         return "[redacted]"
+    if normalized in LOCATION_KEYS and value is not None:
+        return "[redacted]"
     if isinstance(value, dict):
-        return {
+        shared = {
             str(child_key): redact_for_sharing(child_value, key=str(child_key))
             for child_key, child_value in value.items()
         }
+        if {"label", "value", "source"} <= value.keys():
+            # A raw-data row names its field in "source", not in the key.
+            field = str(value["source"]).rpartition(".")[2]
+            shared["value"] = redact_for_sharing(value["value"], key=field)
+        return shared
     if isinstance(value, list):
         return [redact_for_sharing(item, key=key) for item in value]
     if (
@@ -2586,19 +2607,6 @@ def _summarize_errors(errors: list[str], fallback: str) -> str:
     if len(errors) > 3:
         summary = f"{summary}; {len(errors) - 3} more attempts failed"
     return summary
-
-
-def _extract_mapping(response: httpx.Response, key: str) -> dict[str, Any]:
-    if not response.is_success:
-        return {}
-    try:
-        payload = response.json()
-    except ValueError:
-        return {}
-    if not isinstance(payload, dict):
-        return {}
-    value = payload.get(key)
-    return value if isinstance(value, dict) else {}
 
 
 def _extract_first_mapping(response: httpx.Response, key: str) -> dict[str, Any]:

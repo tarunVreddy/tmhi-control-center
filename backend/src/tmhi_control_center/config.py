@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -7,6 +8,8 @@ from urllib.parse import urlparse
 
 from .credentials import DEFAULT_MANAGED_ENV_PATH, ManagedEnvFile
 
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_PROBE_URLS = (
     "https://connectivitycheck.gstatic.com/generate_204",
@@ -294,6 +297,13 @@ class Settings:
             log_level=_env(managed_values, "LOG_LEVEL", "INFO").upper(),
         )
         settings.validate()
+        if not settings.dry_run and not settings.gateway_password:
+            # Forgetting the login leaves a saved DRY_RUN=false behind. Refusing
+            # to start would take down the dashboard needed to log in again.
+            logger.warning(
+                "DRY_RUN=false needs a saved gateway password; starting in Dry Run"
+            )
+            settings.dry_run = True
         return settings
 
     def validate(self) -> None:
@@ -360,10 +370,6 @@ class Settings:
             parsed = urlparse(url)
             if parsed.scheme not in {"http", "https"} or not parsed.netloc:
                 raise ValueError(f"Invalid probe URL: {url}")
-        if self.watchdog_enabled and not self.dry_run and not self.gateway_password:
-            raise ValueError(
-                "GATEWAY_PASSWORD is required when WATCHDOG_ENABLED=true and DRY_RUN=false"
-            )
 
     def safe_summary(self) -> dict[str, object]:
         return {

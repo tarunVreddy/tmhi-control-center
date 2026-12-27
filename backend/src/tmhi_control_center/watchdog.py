@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
@@ -15,7 +15,7 @@ from .models import (
     RuntimeState,
     utc_now,
 )
-from .storage import EventStore
+from .storage import REBOOT_EVENT_KINDS, EventStore
 
 
 logger = logging.getLogger(__name__)
@@ -32,7 +32,6 @@ class GatewayProtocol(Protocol):
     async def reboot(self) -> RebootResult: ...
 
 
-REBOOT_EVENT_KINDS = {"reboot_requested", "reboot_uncertain"}
 # The outage diagnosis must not hold up the watchdog cycle it is attached to.
 OUTAGE_DIAGNOSIS_TIMEOUT_SECONDS = 5.0
 

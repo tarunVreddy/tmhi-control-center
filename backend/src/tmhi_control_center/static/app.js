@@ -121,7 +121,6 @@ const state = {
 const ids = [
   "signOutButton",
   "actionMessage",
-  "aimHeading",
   "aimMeter",
   "aimMeterLabel",
   "aimMeterValue",
@@ -545,47 +544,51 @@ async function refreshAll({ quiet = false } = {}) {
     hideError();
   }
 
-  const requests = [
-    ["config", "Config", "/api/config"],
-    ["status", "Status", "/api/status"],
-    ["overview", "Gateway", "/api/gateway/overview"],
-    ["wifi", "Wi-Fi", "/api/gateway/wifi"],
-    ["clients", "Clients", "/api/gateway/clients"],
-    ["mapData", "Map", "/api/gateway/map?include_nearby=false"],
-    ["events", "Events", `/api/events?limit=${ACTIVITY_LIMIT}`],
-    ["telemetryHistory", "History", `/api/gateway/telemetry/history?hours=${state.telemetryHours}`],
-    ["speedTestStatus", "Speed schedule", "/api/speedtest/status"],
-    ["speedTestHistory", "Speed history", `/api/speedtest/history?days=${state.speedTestDays}`],
-    ["connectionHistory", "Connection history", `/api/connection/history?days=${state.connectionDays}`],
-  ];
-  const [detailsResult, ...results] = await Promise.allSettled([
-    api("/api/gateway/details"),
-    ...requests.map(([, , path]) => api(path)),
-  ]);
+  try {
+    const requests = [
+      ["config", "Config", "/api/config"],
+      ["status", "Status", "/api/status"],
+      ["overview", "Gateway", "/api/gateway/overview"],
+      ["wifi", "Wi-Fi", "/api/gateway/wifi"],
+      ["clients", "Clients", "/api/gateway/clients"],
+      ["mapData", "Map", "/api/gateway/map?include_nearby=false"],
+      ["events", "Events", `/api/events?limit=${ACTIVITY_LIMIT}`],
+      ["telemetryHistory", "History", `/api/gateway/telemetry/history?hours=${state.telemetryHours}`],
+      ["speedTestStatus", "Speed schedule", "/api/speedtest/status"],
+      ["speedTestHistory", "Speed history", `/api/speedtest/history?days=${state.speedTestDays}`],
+      ["connectionHistory", "Connection history", `/api/connection/history?days=${state.connectionDays}`],
+    ];
+    const [detailsResult, ...results] = await Promise.allSettled([
+      api("/api/gateway/details"),
+      ...requests.map(([, , path]) => api(path)),
+    ]);
 
-  const errors = [];
-  results.forEach((result, index) => {
-    const [key, label] = requests[index];
-    if (result.status === "fulfilled") {
-      state[key] = result.value;
-    } else {
-      errors.push(`${label}: ${result.reason.message}`);
+    const errors = [];
+    results.forEach((result, index) => {
+      const [key, label] = requests[index];
+      if (result.status === "fulfilled") {
+        state[key] = result.value;
+      } else {
+        errors.push(`${label}: ${result.reason.message}`);
+      }
+    });
+    // Device details need a gateway login; without one the card falls back to
+    // the overview's device block, so a failure here is not worth a banner.
+    state.gatewayDetails = detailsResult.status === "fulfilled" ? detailsResult.value : null;
+
+    await applySpeedTestDefaultRange();
+
+    renderAll();
+    setText(els.lastRefresh, `Updated ${formatTime(new Date())}`);
+    if (errors.length) {
+      showError(errors.join(" | "));
     }
-  });
-  // Device details need a gateway login; without one the card falls back to
-  // the overview's device block, so a failure here is not worth a banner.
-  state.gatewayDetails = detailsResult.status === "fulfilled" ? detailsResult.value : null;
-
-  await applySpeedTestDefaultRange();
-
-  renderAll();
-  setText(els.lastRefresh, `Updated ${formatTime(new Date())}`);
-  if (errors.length) {
-    showError(errors.join(" | "));
+  } finally {
+    // Even if a render throws, or Refresh stays disabled until a reload.
+    state.refreshing = false;
+    state.lastLiveRefreshAt = Date.now();
+    updateControlState();
   }
-  state.refreshing = false;
-  state.lastLiveRefreshAt = Date.now();
-  updateControlState();
 }
 
 async function refreshLiveData() {
@@ -600,35 +603,38 @@ async function refreshLiveData() {
   }
 
   state.liveRefreshing = true;
-  const [statusResult, overviewResult, historyResult, connectionResult] = await Promise.allSettled([
-    api("/api/status"),
-    api("/api/gateway/overview"),
-    api(`/api/gateway/telemetry/history?hours=${state.telemetryHours}`),
-    api(`/api/connection/history?days=${state.connectionDays}`),
-  ]);
-  if (statusResult.status === "fulfilled") {
-    state.status = statusResult.value;
-  }
-  if (overviewResult.status === "fulfilled") {
-    state.overview = overviewResult.value;
-  }
-  if (historyResult.status === "fulfilled") {
-    state.telemetryHistory = historyResult.value;
-  }
-  if (connectionResult.status === "fulfilled") {
-    state.connectionHistory = connectionResult.value;
-  }
+  try {
+    const [statusResult, overviewResult, historyResult, connectionResult] = await Promise.allSettled([
+      api("/api/status"),
+      api("/api/gateway/overview"),
+      api(`/api/gateway/telemetry/history?hours=${state.telemetryHours}`),
+      api(`/api/connection/history?days=${state.connectionDays}`),
+    ]);
+    if (statusResult.status === "fulfilled") {
+      state.status = statusResult.value;
+    }
+    if (overviewResult.status === "fulfilled") {
+      state.overview = overviewResult.value;
+    }
+    if (historyResult.status === "fulfilled") {
+      state.telemetryHistory = historyResult.value;
+    }
+    if (connectionResult.status === "fulfilled") {
+      state.connectionHistory = connectionResult.value;
+    }
 
-  renderHeader();
-  renderOverviewMetrics();
-  renderRadioStack();
-  renderSignal();
-  renderTelemetryTrends();
-  renderConnectionStability();
-  renderDetails();
-  setText(els.lastRefresh, `Live ${formatTime(new Date())}`);
-  state.lastLiveRefreshAt = Date.now();
-  state.liveRefreshing = false;
+    renderHeader();
+    renderOverviewMetrics();
+    renderRadioStack();
+    renderSignal();
+    renderTelemetryTrends();
+    renderConnectionStability();
+    renderDetails();
+    setText(els.lastRefresh, `Live ${formatTime(new Date())}`);
+  } finally {
+    state.lastLiveRefreshAt = Date.now();
+    state.liveRefreshing = false;
+  }
   // On screen, only offer the update; reloading under someone is worse.
   checkForUpdate();
 }
@@ -810,6 +816,12 @@ async function api(path, options = {}) {
 }
 
 function readError(payload, status) {
+  if (Array.isArray(payload?.detail)) {
+    // FastAPI lists what failed validation, one object per field.
+    return payload.detail
+      .map((item) => compactJoin([humanize(item.loc?.at(-1)), item.msg], ": "))
+      .join("; ");
+  }
   if (payload && typeof payload === "object" && payload.detail) {
     return payload.detail;
   }
@@ -4274,24 +4286,35 @@ async function saveWifiSettings() {
     els.wifiSsid.focus();
     return;
   }
-  if (!radioEnabled && !window.confirm("Turn off the gateway Wi-Fi radios?")) {
+  // Send only what changed: the gateway client applies a radio setting to every
+  // network's enabled and broadcast flags, so repeating the current one while
+  // renaming would turn on a disabled guest network or reveal a hidden one.
+  const changes = {};
+  if (ssid !== state.wifi?.ssid) {
+    changes.ssid = ssid;
+  }
+  if (radioEnabled !== (state.wifi?.radio_enabled ?? true)) {
+    changes.radio_enabled = radioEnabled;
+  }
+  if (!Object.keys(changes).length) {
+    setActionMessage("No Wi-Fi changes to apply.", "");
+    return;
+  }
+  if (changes.radio_enabled === false && !window.confirm("Turn off the gateway Wi-Fi radios?")) {
     return;
   }
 
   await runAction("Applying Wi-Fi settings.", async () => {
     const result = await api("/api/gateway/wifi", {
       method: "POST",
-      body: {
-        ssid,
-        radio_enabled: radioEnabled,
-      },
+      body: changes,
     });
     state.wifi = result.wifi;
     await refreshGatewayAndEvents();
     renderAll();
-    return radioEnabled
-      ? "Wi-Fi settings applied."
-      : "Gateway Wi-Fi radios disabled.";
+    return changes.radio_enabled === false
+      ? "Gateway Wi-Fi radios disabled."
+      : "Wi-Fi settings applied.";
   });
 }
 
@@ -4748,18 +4771,6 @@ function formatLatency(value) {
   return `${(value / 1000).toFixed(2)} s`;
 }
 
-function formatNetworkSpeed(value) {
-  const speed = Number(value);
-  if (!Number.isFinite(speed) || speed <= 0) {
-    return "Unknown";
-  }
-  if (speed >= 1000) {
-    const gbps = speed / 1000;
-    return `${Number.isInteger(gbps) ? gbps.toFixed(0) : gbps.toFixed(1)} Gbps`;
-  }
-  return `${Math.round(speed)} Mbps`;
-}
-
 function formatSpeedResult(value) {
   const speed = Number(value);
   return Number.isFinite(speed) ? `${speed.toFixed(speed >= 100 ? 0 : 1)} Mbps` : "--";
@@ -4818,12 +4829,6 @@ function humanize(value) {
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
 }
 
 function escapeHtml(value) {
