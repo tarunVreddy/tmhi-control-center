@@ -6,9 +6,8 @@ TMHI Control Center runs locally in Docker and gives users a cleaner way to view
 gateway status, signal quality, cellular details, connected devices, tower map
 data, Wi-Fi settings, and diagnostics.
 
-It also includes a Homelab control room with a setup score, next-best-action
-guidance, signal and antenna coaching, router offload/SQM planning, and redacted
-snapshot export.
+It also includes a live signal page for aiming and placing the gateway, and a
+redacted snapshot export.
 
 This is an unofficial community project. It is not affiliated with, endorsed by,
 or supported by T-Mobile.
@@ -99,11 +98,10 @@ Username: admin
 - Connected-device list with best-effort vendor/device identification.
 - Tower map using Leaflet, OpenStreetMap, and optional OpenCellID data.
 - Public-IP or saved-location map centering.
-- Homelab readiness checklist, setup coach, signal tuning tips, and router
-  offload/SQM workflow guidance.
+- Live signal readings every 2 seconds for aiming and placing the gateway.
 - Redacted troubleshooting snapshot export for before/after placement notes.
 - Connectivity probes, event history, and diagnostic sweeps.
-- Reboot safety logic with dry-run mode, grace periods, cooldowns, and daily
+- Reboot safety logic with grace periods, cooldowns, and daily
   reboot limits.
 
 ## Volumes
@@ -126,9 +124,8 @@ keeps up to two years of bounded speed-test history when that feature is enabled
 | `GATEWAY_PORT` | `8080` | Gateway local API port |
 | `GATEWAY_USERNAME` | `admin` | Gateway API username |
 | `WEB_PORT` | `8095` | Host port when using Compose |
-| `DRY_RUN` | `true` | Keeps reboot automation disabled until tested |
-| `WATCHDOG_ENABLED` | `true` | Enables the Docker watchdog loop |
-| `RESTART_SCHEDULE_DAYS` | empty | Days to restart the gateway, such as `mon,thu`; live even in Dry Run |
+| `WATCHDOG_ENABLED` | `true` | Reboot the gateway automatically when the internet stays down |
+| `RESTART_SCHEDULE_DAYS` | empty | Days to restart the gateway, such as `mon,thu` |
 | `RESTART_SCHEDULE_TIME` | `04:00` | 24-hour restart time |
 | `RESTART_SCHEDULE_TIMEZONE` | `UTC` | Time zone name for the restart time |
 | `MAP_RADIUS_KM` | `0.8` | Tower lookup radius |

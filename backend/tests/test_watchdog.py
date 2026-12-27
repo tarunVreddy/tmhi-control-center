@@ -60,7 +60,6 @@ class FakeGateway:
 async def test_reboots_after_confirmed_outage(tmp_path) -> None:
     settings = Settings(
         gateway_password="secret",
-        dry_run=False,
         startup_grace_seconds=0,
         failure_threshold_seconds=30,
         post_reboot_grace_seconds=60,
@@ -83,34 +82,63 @@ async def test_reboots_after_confirmed_outage(tmp_path) -> None:
     assert status["phase"] == "post_reboot_grace"
 
 
-@pytest.mark.asyncio
-async def test_dry_run_never_calls_gateway_reboot(tmp_path) -> None:
+async def test_outage_without_a_saved_login_is_reported_once(tmp_path) -> None:
     settings = Settings(
-        dry_run=True,
         startup_grace_seconds=0,
         failure_threshold_seconds=30,
         database_path=str(tmp_path / "control-center.db"),
     )
     store = EventStore(settings.database_path)
     await store.initialize()
-    checker = FakeChecker(False)
     gateway = FakeGateway()
-    watchdog = Watchdog(settings, checker, gateway, store)
+    watchdog = Watchdog(settings, FakeChecker(False), gateway, store)
     await watchdog.initialize()
 
     await watchdog.check_once(allow_reboot=True)
     watchdog.state.failure_started_at = utc_now() - timedelta(seconds=31)
-    await watchdog.check_once(allow_reboot=True)
+    for _ in range(3):
+        status = await watchdog.check_once(allow_reboot=True)
 
     assert gateway.reboot_calls == 0
-    events = await store.recent()
-    assert any(event["kind"] == "reboot_dry_run" for event in events)
+    assert status["phase"] == "login_needed"
+    kinds = [event["kind"] for event in await store.recent()]
+    assert kinds.count("reboot_login_needed") == 1
+    assert "reboot_failed" not in kinds
+
+
+async def test_automatic_reboots_respect_the_cooldown_and_daily_limit(tmp_path) -> None:
+    settings = Settings(
+        gateway_password="secret",
+        startup_grace_seconds=0,
+        failure_threshold_seconds=30,
+        max_reboots_per_24h=2,
+        database_path=str(tmp_path / "control-center.db"),
+    )
+    store = EventStore(settings.database_path)
+    await store.initialize()
+    gateway = FakeGateway()
+    watchdog = Watchdog(settings, FakeChecker(False), gateway, store)
+    await watchdog.initialize()
+
+    async def outage() -> str:
+        watchdog.state.post_reboot_grace_until = None
+        watchdog.state.failure_started_at = utc_now() - timedelta(seconds=31)
+        return (await watchdog.check_once(allow_reboot=True))["phase"]
+
+    assert await outage() == "post_reboot_grace"
+    assert await outage() == "reboot_cooldown"
+    assert gateway.reboot_calls == 1
+
+    watchdog.state.cooldown_until = None
+    assert await outage() == "post_reboot_grace"
+    watchdog.state.cooldown_until = None
+    assert await outage() == "reboot_limit_reached"
+    assert gateway.reboot_calls == 2
 
 
 async def _manual_watchdog(tmp_path, gateway, **overrides):
     values = {
         "gateway_password": "secret",
-        "dry_run": True,
         "watchdog_enabled": False,
         "post_reboot_grace_seconds": 60,
         "reboot_cooldown_seconds": 120,
@@ -125,9 +153,9 @@ async def _manual_watchdog(tmp_path, gateway, **overrides):
     return watchdog, store
 
 
-async def test_manual_reboot_ignores_dry_run(tmp_path) -> None:
+async def test_manual_reboot(tmp_path) -> None:
     gateway = FakeGateway()
-    watchdog, store = await _manual_watchdog(tmp_path, gateway, dry_run=True)
+    watchdog, store = await _manual_watchdog(tmp_path, gateway)
 
     status = await watchdog.manual_reboot()
 
@@ -135,7 +163,6 @@ async def test_manual_reboot_ignores_dry_run(tmp_path) -> None:
     assert status["phase"] == "post_reboot_grace"
     kinds = [event["kind"] for event in await store.recent()]
     assert "reboot_requested" in kinds
-    assert "reboot_dry_run" not in kinds
 
 
 async def test_manual_reboot_requires_saved_password(tmp_path) -> None:

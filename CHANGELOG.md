@@ -7,7 +7,7 @@ All notable changes to this new project will be documented here.
 ### Added
 
 - Added scheduled gateway restarts on chosen weekdays at a chosen time, set in
-  Settings. They are off by default, run even in Dry Run, and respect the reboot
+  Settings. They are off by default and respect the reboot
   cooldown and 24-hour limit.
 - Added 300 MB Extended and 1 GB Maximum speed-test profiles with explicit
   schedule and manual-run data warnings.
@@ -31,11 +31,20 @@ All notable changes to this new project will be documented here.
 - Added a Homelab readiness engine and `/api/homelab/snapshot` endpoint for
   setup scoring, next-best-action guidance, signal coaching, playbook cards,
   and redacted troubleshooting export.
-- Added a dedicated web Homelab page with setup checklist, signal/antenna coach,
-  router offload/SQM playbook, and snapshot download.
+
+### Changed
+
+- Simplified the dashboard to five pages. Map and Aim are now one `Signal` page,
+  speed tests moved to `Stability`, and the top tiles, connection details, and
+  device details no longer repeat each other.
 
 ### Removed
 
+- Removed Dry Run. The watchdog now reboots the gateway for real when the
+  internet stays down and a gateway login is saved. A leftover `DRY_RUN` setting
+  is ignored; set `WATCHDOG_ENABLED=false` to turn automatic reboots off.
+- Removed the Homelab page and the dashboard's Setup Coach. Settings has the
+  snapshot download, and the snapshot still includes the readiness advice.
 - Removed the native Android app and its APK build workflow. The web dashboard
   works on phones. `docs/GATEWAY_WIFI_API.md` records the Wi-Fi backup calls
   only that app used.
@@ -48,10 +57,11 @@ All notable changes to this new project will be documented here.
 
 ### Fixed
 
+- Fixed the tower's eNB/gNB ID being labeled as the cell ID, and the connection
+  details showing uptime in raw seconds.
 - Fixed the shared Homelab snapshot, which included the saved map location,
   tower distances, and unmasked identifiers in its raw gateway data.
-- Fixed startup failing when Dry Run was off and no gateway password was saved.
-  The app now starts in Dry Run so the login can be saved again.
+- Fixed startup failing when no gateway password was saved and reboots were live.
 - Fixed renaming the gateway Wi-Fi also renaming every other network, enabling
   disabled ones, and broadcasting hidden ones.
 - Fixed the event log growing forever. Events are now removed after a year.

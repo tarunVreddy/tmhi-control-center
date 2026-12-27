@@ -25,8 +25,6 @@ user's own system.
 - Tracks download, upload, latency, and jitter with schedules from every 5
   minutes through monthly. A 24-hour chart, three test sizes, and live data-use
   estimates make dense all-day tracking practical without hiding its cost.
-- Gives a Homelab readiness score with next-best-action guidance for setup,
-  signal tuning, tower data, LAN inventory, and watchdog safety.
 - Displays useful gateway data such as model, firmware, uptime, WAN info,
   cellular band, PCI, TAC/LAC, cell ID, and radio state when available.
 - Lists connected LAN/Wi-Fi devices with best-effort vendor and device guesses.
@@ -38,8 +36,6 @@ user's own system.
   tower searches.
 - Exports a redacted troubleshooting snapshot for placement notes, support
   requests, and before/after tuning records.
-- Includes homelab workflows for router offload mode, SQM/QoS planning, antenna
-  placement, tower notes, recovery discipline, and device inventory.
 - Runs connectivity probes and records events for troubleshooting outages.
 - Includes reboot safeguards from the original watchdog workflow.
 
@@ -115,12 +111,10 @@ another service already uses that port.
 3. Save the gateway admin password.
 4. Click `Test` to confirm the app can reach the gateway.
 5. Go to `Dashboard` and click `Refresh`.
-6. Review the `Setup Coach` card and open `Homelab` for the full readiness
-   checklist.
-7. Optional: add an OpenCellID API key under `Tower Data` for nearby tower
+6. Optional: add an OpenCellID API key under `Tower Data` for nearby tower
    lookups.
-8. Optional: save a map center or use browser location so tower searches start
-   near the gateway.
+7. Optional: open `Map Center` on the `Signal` page and save a location so tower
+   searches start near the gateway.
 
 Most T-Mobile Home Internet gateways use:
 
@@ -175,8 +169,8 @@ Common settings:
 | `SPEEDTEST_RETENTION_DAYS` | `730` | Keep speed-test history for 30 to 730 days |
 | `TELEMETRY_COLLECTION_ENABLED` | `true` | Collect signal history in Docker without an open browser |
 | `TELEMETRY_SAMPLE_INTERVAL_SECONDS` | `60` | Background gateway signal sample interval, from 30 to 3,600 seconds |
-| `DRY_RUN` | `true` | Prevent the watchdog's automatic reboots while testing |
-| `RESTART_SCHEDULE_DAYS` | empty | Days to restart the gateway, such as `mon,thu`; live even in Dry Run |
+| `WATCHDOG_ENABLED` | `true` | Reboot the gateway automatically when the internet stays down; `false` turns this off |
+| `RESTART_SCHEDULE_DAYS` | empty | Days to restart the gateway, such as `mon,thu` |
 | `RESTART_SCHEDULE_TIME` | `04:00` | 24-hour restart time |
 | `RESTART_SCHEDULE_TIMEZONE` | `UTC` | Time zone name for the restart time; the dashboard fills it in |
 
@@ -184,10 +178,17 @@ See [.env.example](.env.example) for the full reference.
 
 ## Dashboard Pages
 
-`Dashboard` gives a live overview of internet status, gateway status, signal
-quality, radio mode, gateway uptime, conditional temperature data, separate
-LTE/5G telemetry, historical charts, speed-test history, cellular
-details, and quick actions.
+`Dashboard` gives a live overview of internet status, signal quality, gateway
+uptime, connected devices, reboots, the latest speed test, and temperature when
+the gateway reports it, followed by separate LTE/5G telemetry, signal history
+charts, and the reboot button. SIM, connection, and hardware details are folded
+under `Details`. A single line appears at the top only when something needs
+attention.
+
+`Stability` shows outages, gateway restarts, connection and IPv6 changes on a
+timeline, speed-test history, the latest connectivity probes with a Check Now
+button, and an activity log of sign-ins, settings changes, reboots, and app
+events. Events are kept for a year.
 
 Speed history is disabled by default. Settings supports 5, 10, 15, and
 30-minute intervals, hourly tests, and daily, weekly, or monthly schedules.
@@ -198,7 +199,7 @@ traffic. Test sizes range from 12 MB through 1 GB. Accurate and larger profiles
 use multiple 5 MB requests so provider request limits do not break the run,
 and uploads are streamed to keep Docker memory bounded. Users can retain
 results for 30 days, 90 days, 6 months, 1 year, or 2 years and open the
-complete retained range from the dashboard chart.
+complete retained range from the chart on `Stability`.
 Reducing retention immediately removes older records. Test traffic and
 measurement metadata go to Cloudflare; saved results stay in the local SQLite
 database. See
@@ -217,16 +218,11 @@ history reference.
 
 `Devices` shows Wi-Fi configuration and connected LAN/Wi-Fi clients.
 
-`Map` shows the serving cell, gateway/map center, nearby OpenCellID results, and
-important notes about tower locking limitations.
+`Signal` reads the gateway every 2 seconds while it is open, to help aim and
+place it, and shows the serving cell and nearby OpenCellID towers on a map.
 
-`Homelab` shows the setup score, next action, signal and antenna coach, and
-router offload/SQM playbook.
-
-`Stability` shows outages, gateway restarts, connection and IPv6 changes on a
-timeline, the latest connectivity probes with a Check Now button, and an
-activity log of sign-ins, settings changes, reboots, and app events. Events are
-kept for a year.
+`Settings` holds the gateway login, schedules, watchdog, and tower data key, and
+downloads the redacted support snapshot.
 
 `Settings` stores gateway login, theme preference, tower data, automatic speed
 tests and retention, watchdog settings, and scheduled restarts, with the raw gateway API data in a
@@ -246,13 +242,12 @@ save the gateway's actual latitude and longitude in `Map Center`.
 
 The watchdog checks internet connectivity with multiple probes and records the
 results. Reboot actions are guarded by grace periods, cooldowns, daily reboot
-limits, and `DRY_RUN`.
+limits.
 
-`DRY_RUN` applies only to the watchdog's automatic reboots. The dashboard's
-Reboot button and `reboot --yes` always send a live reboot request, still
-subject to the cooldown and daily limit unless forced.
-
-Keep `DRY_RUN=true` until gateway login and reboot behavior have been tested.
+Automatic reboots start once the gateway login is saved. Set
+`WATCHDOG_ENABLED=false` to turn them off; the dashboard's Reboot button and
+scheduled restarts keep working. The button follows the cooldown and daily limit
+unless forced.
 
 ## Diagnostic Commands
 

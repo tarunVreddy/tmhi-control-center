@@ -32,7 +32,6 @@
           <button class="nav-item is-active" type="button" data-view="dashboard">
             <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4z M13 4h7v4h-7z M13 10h7v10h-7z M4 13h7v7H4z" /></svg>
             <span class="nav-short" aria-hidden="true">Home</span>
-            <span class="nav-index">01</span>
             <span>
               <strong>Dashboard</strong>
               <small>Live status</small>
@@ -41,52 +40,30 @@
           <button class="nav-item" type="button" data-view="stability">
             <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
             <span class="nav-short" aria-hidden="true">Stability</span>
-            <span class="nav-index">02</span>
             <span>
               <strong>Stability</strong>
-              <small>Outages and activity</small>
+              <small>Outages and speed</small>
             </span>
           </button>
           <button class="nav-item" type="button" data-view="devices">
             <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h13v9H3z M1 18h17 M19 8h4v11h-4z" /></svg>
             <span class="nav-short" aria-hidden="true">Devices</span>
-            <span class="nav-index">03</span>
             <span>
               <strong>Devices</strong>
               <small>Wi-Fi and LAN</small>
             </span>
           </button>
-          <button class="nav-item" type="button" data-view="map">
-            <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z M9 4v14 M15 6v14" /></svg>
-            <span class="nav-short" aria-hidden="true">Map</span>
-            <span class="nav-index">04</span>
-            <span>
-              <strong>Map</strong>
-              <small>Towers nearby</small>
-            </span>
-          </button>
-          <button class="nav-item" type="button" data-view="aim">
+          <button class="nav-item" type="button" data-view="signal">
             <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M12 2v5 M12 17v5 M2 12h5 M17 12h5" /></svg>
-            <span class="nav-short" aria-hidden="true">Aim</span>
-            <span class="nav-index">05</span>
+            <span class="nav-short" aria-hidden="true">Signal</span>
             <span>
-              <strong>Aim</strong>
-              <small>Live signal</small>
-            </span>
-          </button>
-          <button class="nav-item" type="button" data-view="homelab">
-            <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v6H4z M4 14h16v6H4z M8 7h.01 M8 17h.01 M12 7h4 M12 17h4" /></svg>
-            <span class="nav-short" aria-hidden="true">Lab</span>
-            <span class="nav-index">06</span>
-            <span>
-              <strong>Homelab</strong>
-              <small>Tune and backup</small>
+              <strong>Signal</strong>
+              <small>Aiming and towers</small>
             </span>
           </button>
           <button class="nav-item" type="button" data-view="settings">
             <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h9 M17 6h3 M15 4v4 M4 12h3 M11 12h9 M9 10v4 M4 18h11 M19 18h1 M17 16v4" /></svg>
             <span class="nav-short" aria-hidden="true">Settings</span>
-            <span class="nav-index">07</span>
             <span>
               <strong>Settings</strong>
               <small>Login and app</small>
@@ -106,15 +83,11 @@
       <div class="main-shell">
         <header class="topbar">
           <div class="title-group">
-            <p class="eyebrow">Gateway</p>
             <h1 id="gatewayIdentity">Gateway dashboard</h1>
             <p id="gatewaySubtitle" class="muted">Waiting for gateway telemetry</p>
           </div>
           <div class="topbar-actions">
             <span id="watchdogPhaseTag" class="tag tag--muted">Initializing</span>
-            <button class="button button--secondary button--compact" type="button" data-view="settings">
-              Settings
-            </button>
           </div>
         </header>
 
@@ -128,12 +101,14 @@
             data-view-panel="dashboard"
             aria-labelledby="overviewHeading"
           >
+            <button id="attentionNote" class="attention-note" type="button" data-view="settings" hidden>
+              <span id="attentionText"></span>
+              <strong id="attentionAction"></strong>
+            </button>
+
             <section class="overview-band">
               <div class="section-heading">
-                <div>
-                  <p class="eyebrow">Live Overview</p>
-                  <h2 id="overviewHeading">Internet and Gateway</h2>
-                </div>
+                <h2 id="overviewHeading">Overview</h2>
               </div>
 
               <div class="metric-grid">
@@ -142,20 +117,10 @@
                   <strong id="internetMetric">Unknown</strong>
                   <small id="internetDetail">No check yet</small>
                 </article>
-                <article class="metric-card">
-                  <span>Gateway</span>
-                  <strong id="gatewayMetric">Unknown</strong>
-                  <small id="gatewayDetail">Local API</small>
-                </article>
                 <article class="metric-card metric-card--accent">
                   <span>Signal</span>
                   <strong id="signalScore">--</strong>
                   <small id="signalQuality">Unknown</small>
-                </article>
-                <article class="metric-card">
-                  <span>Radio Mode</span>
-                  <strong id="radioModeMetric">Unknown</strong>
-                  <small id="radioModeDetail">Cellular link</small>
                 </article>
                 <article id="temperatureMetricCard" class="metric-card" hidden>
                   <span>Temperature</span>
@@ -172,37 +137,23 @@
                   <strong id="connectedMetric">0</strong>
                   <small id="connectedDetail">Connected clients</small>
                 </article>
-                <article class="metric-card metric-card--link" data-view="stability" role="button" tabindex="0" title="Open Stability">
-                  <span>Probes</span>
-                  <strong id="probeMetric">0 / 0</strong>
-                  <small id="probeDetail">Required checks</small>
-                </article>
-                <article class="metric-card">
-                  <span>Automation</span>
-                  <strong id="dryRunMetric">Unknown</strong>
-                  <small id="watchdogMetric">Watchdog</small>
-                </article>
-                <article class="metric-card">
-                  <span>Last Check</span>
-                  <strong id="lastCheckMetric">Never</strong>
-                  <small id="lastOnlineMetric">Online history</small>
-                </article>
                 <article class="metric-card">
                   <span>Reboots</span>
                   <strong id="rebootMetric">0</strong>
                   <small>Last 24 hours</small>
+                </article>
+                <article class="metric-card metric-card--link" data-view="stability" role="button" tabindex="0" title="Open Stability">
+                  <span>Latest Speed</span>
+                  <strong id="speedMetric">--</strong>
+                  <small id="speedDetail">No tests yet</small>
                 </article>
               </div>
             </section>
 
             <section class="workspace-section radio-stack" aria-labelledby="radioStackHeading">
               <div class="section-heading">
-                <div>
-                  <p class="eyebrow">Live Radio Stack</p>
-                  <h2 id="radioStackHeading">LTE and 5G Telemetry</h2>
-                </div>
+                <h2 id="radioStackHeading">LTE and 5G</h2>
                 <div class="section-actions">
-                  <span id="advancedCellTag" class="tag tag--muted">Basic telemetry</span>
                   <span id="telemetryFreshness" class="timestamp">Waiting for data</span>
                 </div>
               </div>
@@ -211,10 +162,7 @@
 
             <section class="workspace-section trends-section" aria-labelledby="trendsHeading">
               <div class="section-heading">
-                <div>
-                  <p class="eyebrow">History</p>
-                  <h2 id="trendsHeading">Radio Trends</h2>
-                </div>
+                <h2 id="trendsHeading">Signal History</h2>
                 <div class="section-actions telemetry-toolbar">
                   <span id="telemetryHistoryTag" class="tag tag--muted">Collecting</span>
                   <div class="segmented-control" aria-label="Telemetry history range">
@@ -269,172 +217,33 @@
               </div>
             </section>
 
-            <section class="trends-section speed-history-section" aria-labelledby="speedHistoryHeading">
+            <section class="workspace-section" aria-labelledby="rebootHeading">
               <div class="section-heading">
                 <div>
-                  <p class="eyebrow">Connection History</p>
-                  <h2 id="speedHistoryHeading">Speed Tracking</h2>
-                  <small id="speedTestProfileLabel" class="muted">Loading test size</small>
-                </div>
-                <div class="section-actions">
-                  <span id="speedTestHistoryTag" class="tag tag--muted">Disabled</span>
-                  <button id="speedTestRunButton" class="button button--secondary" type="button">
-                    Run Test Now
-                  </button>
-                </div>
-              </div>
-
-              <div class="speed-summary-grid">
-                <article class="speed-summary-item">
-                  <span>Download</span>
-                  <strong id="speedTestDownload">--</strong>
-                  <small id="speedTestDownloadDetail">No samples yet</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>Upload</span>
-                  <strong id="speedTestUpload">--</strong>
-                  <small id="speedTestUploadDetail">No samples yet</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>Latency</span>
-                  <strong id="speedTestLatency">--</strong>
-                  <small id="speedTestLatencyDetail">Idle sample</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>History Data</span>
-                  <strong id="speedTestDataUsed">0 MB</strong>
-                  <small id="speedTestDataDetail">Stored locally</small>
-                </article>
-              </div>
-
-              <div class="speed-history-grid">
-                <article class="chart-panel speed-chart-panel">
-                  <div class="chart-heading">
-                    <div>
-                      <span>Measured Throughput</span>
-                      <strong>Download and Upload</strong>
-                    </div>
-                    <div class="segmented-control" aria-label="Speed-test history range">
-                      <button class="segment-button is-active" type="button" data-speedtest-days="1">24h</button>
-                      <button class="segment-button" type="button" data-speedtest-days="7">7d</button>
-                      <button class="segment-button" type="button" data-speedtest-days="30">30d</button>
-                      <button class="segment-button" type="button" data-speedtest-days="all">All</button>
-                    </div>
-                  </div>
-                  <div id="speedTestTrendChart" class="telemetry-chart"></div>
-                  <div id="speedTestDayparts" class="daypart-grid"></div>
-                  <div id="speedTestConnections" class="daypart-grid speed-connection-grid" hidden></div>
-                </article>
-              </div>
-            </section>
-
-            <section class="workspace-section setup-coach" aria-labelledby="dashboardCoachHeading">
-              <div class="section-heading">
-                <div>
-                  <p class="eyebrow">Setup Coach</p>
-                  <h2 id="dashboardCoachHeading">Next Best Action</h2>
-                </div>
-                <span id="dashboardReadinessTag" class="tag tag--muted">Checking</span>
-              </div>
-              <p id="dashboardNextAction" class="coach-lead">
-                Refreshing setup recommendations.
-              </p>
-              <div id="dashboardSetupList" class="checklist checklist--compact"></div>
-            </section>
-
-            <div class="workspace-grid dashboard-grid">
-              <section
-                class="workspace-section workspace-section--signal"
-                aria-labelledby="signalHeading"
-              >
-                <div class="section-heading">
-                  <div>
-                    <p class="eyebrow">Cellular Radio</p>
-                    <h2 id="signalHeading">Signal Quality</h2>
-                  </div>
-                  <span id="signalStateTag" class="tag tag--muted">Unknown</span>
-                </div>
-
-                <div class="signal-layout">
-                  <div id="signalMeter" class="signal-ring" style="--score: 0">
-                    <div>
-                      <strong id="signalMeterValue">--</strong>
-                      <span id="signalMeterLabel">Unknown</span>
-                    </div>
-                  </div>
-                  <div>
-                    <p id="signalSummary" class="signal-summary">
-                      Gateway signal metrics will appear after the local API responds.
-                    </p>
-                    <div id="signalMetrics" class="mini-metric-grid"></div>
-                  </div>
-                </div>
-              </section>
-
-              <section
-                class="workspace-section map-preview-card"
-                aria-labelledby="mapPreviewHeading"
-              >
-                <div class="section-heading">
-                  <div>
-                    <p class="eyebrow">Tower Map</p>
-                    <h2 id="mapPreviewHeading">Serving Cell</h2>
-                  </div>
-                  <span id="mapPreviewTag" class="tag tag--muted">Waiting</span>
-                </div>
-                <div
-                  id="dashboardMapPreview"
-                  class="map-preview-pane"
-                  data-view="map"
-                  role="button"
-                  tabindex="0"
-                  aria-label="Open tower map"
-                ></div>
-                <dl id="mapPreviewDetails" class="detail-list detail-list--compact"></dl>
-              </section>
-
-              <section class="workspace-section" aria-labelledby="cellHeading">
-                <div class="section-heading">
-                  <div>
-                    <p class="eyebrow">Cellular Session</p>
-                    <h2 id="cellHeading">Connection Details</h2>
-                  </div>
-                </div>
-                <dl id="connectionDetails" class="detail-list"></dl>
-              </section>
-
-              <section class="workspace-section" aria-labelledby="deviceHeading">
-                <div class="section-heading">
-                  <div>
-                    <p class="eyebrow">Gateway</p>
-                    <h2 id="deviceHeading">Device Details</h2>
-                  </div>
-                </div>
-                <dl id="deviceDetails" class="detail-list"></dl>
-              </section>
-
-              <section class="workspace-section quick-actions" aria-labelledby="quickActionsHeading">
-                <div class="section-heading">
-                  <div>
-                    <p class="eyebrow">Actions</p>
-                    <h2 id="quickActionsHeading">Quick Controls</h2>
-                  </div>
-                </div>
-                <div class="quick-action-grid">
-                  <button id="checkButton" class="button button--secondary" type="button">
-                    Run Check
-                  </button>
-                  <label class="check-row check-row--compact">
-                    <input id="forceReboot" type="checkbox" />
-                    <span>Force reboot</span>
-                  </label>
-                  <button id="rebootButton" class="button button--danger" type="button">
-                    Request Reboot
-                  </button>
+                  <h2 id="rebootHeading">Reboot Gateway</h2>
                   <small id="nextRestartNote" class="muted" hidden></small>
                 </div>
-              </section>
-            </div>
+              </div>
+              <div class="button-row reboot-row">
+                <button id="rebootButton" class="button button--danger" type="button">
+                  Request Reboot
+                </button>
+                <label class="check-row check-row--compact">
+                  <input id="forceReboot" type="checkbox" />
+                  <span>Force reboot</span>
+                </label>
+              </div>
+            </section>
+
+            <section class="workspace-section fold-section" aria-labelledby="detailsHeading">
+              <details>
+                <summary>
+                  <strong id="detailsHeading">Details</strong>
+                  <small class="muted">Connection, SIM, and gateway hardware</small>
+                </summary>
+                <dl id="gatewayDetailList" class="detail-list"></dl>
+              </details>
+            </section>
           </section>
 
           <section
@@ -444,19 +253,13 @@
             aria-labelledby="devicesHeading"
           >
             <div class="view-heading">
-              <div>
-                <p class="eyebrow">LAN</p>
-                <h2 id="devicesHeading">Wi-Fi and Connected Devices</h2>
-              </div>
+              <h2 id="devicesHeading">Devices</h2>
               <span id="clientCountTag" class="tag tag--muted">0 devices</span>
             </div>
 
             <section class="workspace-section" aria-labelledby="wifiHeading">
               <div class="section-heading">
-                <div>
-                  <p class="eyebrow">Gateway Wi-Fi</p>
-                  <h2 id="wifiHeading">Radio Settings</h2>
-                </div>
+                <h2 id="wifiHeading">Wi-Fi Settings</h2>
               </div>
 
               <div class="device-control-grid">
@@ -489,10 +292,7 @@
 
             <section class="workspace-section clients-section" aria-labelledby="clientsHeading">
               <div class="section-heading">
-                <div>
-                  <p class="eyebrow">LAN Devices</p>
-                  <h2 id="clientsHeading">Connected Devices</h2>
-                </div>
+                <h2 id="clientsHeading">Connected Devices</h2>
                 <div class="section-actions">
                   <label class="inline-toggle">
                     <input id="hidePrivacyAddresses" type="checkbox" />
@@ -526,68 +326,6 @@
           </section>
 
           <section
-            id="view-homelab"
-            class="app-view"
-            data-view-panel="homelab"
-            aria-labelledby="homelabHeading"
-          >
-            <div class="view-heading">
-              <div>
-                <p class="eyebrow">DIY Homelab</p>
-                <h2 id="homelabHeading">Tuning, Router Offload, and Setup Readiness</h2>
-              </div>
-              <span id="homelabReadinessTag" class="tag tag--muted">Checking</span>
-            </div>
-
-            <section class="workspace-section homelab-hero" aria-labelledby="readinessHeading">
-              <div>
-                <p class="eyebrow">Readiness</p>
-                <h3 id="readinessHeading"><span id="homelabScore">--</span> setup score</h3>
-                <p id="homelabSummary" class="coach-lead">Refresh the dashboard to build the tuning plan.</p>
-              </div>
-              <div class="snapshot-actions">
-                <button id="downloadSnapshotButton" class="button button--primary" type="button">
-                  Download Snapshot
-                </button>
-                <small>Redacted JSON for support notes, placement logs, and issue reports.</small>
-              </div>
-            </section>
-
-            <div class="workspace-grid homelab-grid">
-              <section class="workspace-section" aria-labelledby="setupPlanHeading">
-                <div class="section-heading">
-                  <div>
-                    <p class="eyebrow">Setup</p>
-                    <h3 id="setupPlanHeading">Readiness Checklist</h3>
-                  </div>
-                </div>
-                <div id="homelabSetupList" class="checklist"></div>
-              </section>
-
-              <section class="workspace-section" aria-labelledby="signalCoachHeading">
-                <div class="section-heading">
-                  <div>
-                    <p class="eyebrow">Radio</p>
-                    <h3 id="signalCoachHeading">Signal and Antenna Coach</h3>
-                  </div>
-                </div>
-                <div id="homelabSignalCoach" class="insight-list"></div>
-              </section>
-            </div>
-
-            <section class="workspace-section" aria-labelledby="playbookHeading">
-              <div class="section-heading">
-                <div>
-                  <p class="eyebrow">Homelab Playbook</p>
-                  <h3 id="playbookHeading">Useful Workflows</h3>
-                </div>
-              </div>
-              <div id="homelabPlaybook" class="playbook-grid"></div>
-            </section>
-
-          </section>
-
-          <section
             id="view-stability"
             class="app-view"
             data-view-panel="stability"
@@ -596,7 +334,6 @@
             <section class="trends-section speed-history-section stability-section" aria-labelledby="stabilityHeading">
               <div class="section-heading">
                 <div>
-                  <p class="eyebrow">Connection History</p>
                   <h2 id="stabilityHeading">Connection Stability</h2>
                   <small id="stabilityCurrentLabel" class="muted">Waiting for gateway data</small>
                 </div>
@@ -657,7 +394,7 @@
                 <div id="timelineDetail" class="timeline-detail" aria-live="polite"></div>
               </article>
 
-              <div class="stability-grid">
+              <div id="outageCharts" class="stability-grid" hidden>
                 <article class="chart-panel">
                   <div class="chart-heading">
                     <div>
@@ -681,11 +418,68 @@
               </div>
             </section>
 
+            <section class="trends-section speed-history-section" aria-labelledby="speedHistoryHeading">
+              <div class="section-heading">
+                <div>
+                  <h2 id="speedHistoryHeading">Speed Tests</h2>
+                  <small id="speedTestProfileLabel" class="muted">Loading test size</small>
+                </div>
+                <div class="section-actions">
+                  <span id="speedTestHistoryTag" class="tag tag--muted">Disabled</span>
+                  <button id="speedTestRunButton" class="button button--secondary" type="button">
+                    Run Test Now
+                  </button>
+                </div>
+              </div>
+
+              <div class="speed-summary-grid">
+                <article class="speed-summary-item">
+                  <span>Download</span>
+                  <strong id="speedTestDownload">--</strong>
+                  <small id="speedTestDownloadDetail">No samples yet</small>
+                </article>
+                <article class="speed-summary-item">
+                  <span>Upload</span>
+                  <strong id="speedTestUpload">--</strong>
+                  <small id="speedTestUploadDetail">No samples yet</small>
+                </article>
+                <article class="speed-summary-item">
+                  <span>Latency</span>
+                  <strong id="speedTestLatency">--</strong>
+                  <small id="speedTestLatencyDetail">Idle sample</small>
+                </article>
+                <article class="speed-summary-item">
+                  <span>History Data</span>
+                  <strong id="speedTestDataUsed">0 MB</strong>
+                  <small id="speedTestDataDetail">Stored locally</small>
+                </article>
+              </div>
+
+              <div class="speed-history-grid">
+                <article class="chart-panel speed-chart-panel">
+                  <div class="chart-heading">
+                    <div>
+                      <span>Measured Throughput</span>
+                      <strong>Download and Upload</strong>
+                    </div>
+                    <div class="segmented-control" aria-label="Speed-test history range">
+                      <button class="segment-button is-active" type="button" data-speedtest-days="1">24h</button>
+                      <button class="segment-button" type="button" data-speedtest-days="7">7d</button>
+                      <button class="segment-button" type="button" data-speedtest-days="30">30d</button>
+                      <button class="segment-button" type="button" data-speedtest-days="all">All</button>
+                    </div>
+                  </div>
+                  <div id="speedTestTrendChart" class="telemetry-chart"></div>
+                  <div id="speedTestDayparts" class="daypart-grid"></div>
+                  <div id="speedTestConnections" class="daypart-grid speed-connection-grid" hidden></div>
+                </article>
+              </div>
+            </section>
+
             <section class="workspace-section latest-check-section" aria-labelledby="latestCheckHeading">
               <div class="section-heading">
                 <div>
-                  <p class="eyebrow">Connectivity Probes</p>
-                  <h2 id="latestCheckHeading">Latest Check</h2>
+                  <h2 id="latestCheckHeading">Internet Checks</h2>
                   <small id="latestCheckLabel" class="muted">Checked automatically every few seconds</small>
                 </div>
                 <div class="section-actions">
@@ -712,7 +506,6 @@
             <section class="workspace-section activity-section" aria-labelledby="activityHeading">
               <div class="section-heading">
                 <div>
-                  <p class="eyebrow">Event Log</p>
                   <h2 id="activityHeading">Activity</h2>
                   <small class="muted">Sign-ins, changes, outages and app events</small>
                 </div>
@@ -723,141 +516,22 @@
           </section>
 
           <section
-            id="view-map"
+            id="view-signal"
             class="app-view"
-            data-view-panel="map"
-            aria-labelledby="mapHeading"
-          >
-            <div class="view-heading">
-              <div>
-                <p class="eyebrow">Tower Intelligence</p>
-                <h2 id="mapHeading">Gateway Tower Map</h2>
-              </div>
-              <div class="section-actions">
-                <span id="mapProviderTag" class="tag tag--muted">OpenCellID</span>
-                <span id="mapTowerLockTag" class="tag tag--warn">Tower lock unsupported</span>
-              </div>
-            </div>
-
-            <section class="workspace-section map-workspace" aria-labelledby="towerMapHeading">
-              <div class="map-canvas-wrap">
-                <div class="section-heading">
-                  <div>
-                    <p class="eyebrow">Live Radio View</p>
-                    <h2 id="towerMapHeading">Towers and Gateway Position</h2>
-                  </div>
-                  <button id="mapRefreshButton" class="button button--primary" type="button">
-                    Refresh Towers
-                  </button>
-                </div>
-                <div id="towerMap" class="tower-map"></div>
-              </div>
-
-              <aside class="map-panel" aria-labelledby="towerIdentityHeading">
-                <div>
-                  <p class="eyebrow">Connected Cell</p>
-                  <h3 id="towerIdentityHeading">Tower Identity</h3>
-                </div>
-                <dl id="towerIdentityDetails" class="detail-list"></dl>
-
-                <div class="tower-lock-note">
-                  <strong>Tower selection</strong>
-                  <p>
-                    Stock gateway firmware does not expose a supported command for forcing a
-                    specific tower. Use the map to compare cells, then retest after placement
-                    or antenna changes.
-                  </p>
-                </div>
-
-                <div id="mapStatusMessage" class="message" role="status" aria-live="polite"></div>
-              </aside>
-            </section>
-
-            <section class="workspace-section map-settings-section" aria-labelledby="mapSettingsHeading">
-              <div class="section-heading">
-                <div>
-                  <p class="eyebrow">Map Center</p>
-                  <h2 id="mapSettingsHeading">Home Location and Search Radius</h2>
-                </div>
-                <button id="useBrowserLocationButton" class="button button--secondary" type="button">
-                  Use Browser Location
-                </button>
-                <button id="useGatewayLocationButton" class="button button--secondary" type="button">
-                  Use Gateway Location
-                </button>
-              </div>
-              <div class="map-form-grid">
-                <label class="field">
-                  <span>Latitude</span>
-                  <input id="mapLatitude" type="number" min="-90" max="90" step="0.000001" />
-                </label>
-                <label class="field">
-                  <span>Longitude</span>
-                  <input id="mapLongitude" type="number" min="-180" max="180" step="0.000001" />
-                </label>
-                <label class="field">
-                  <span>Radius km</span>
-                  <input id="mapRadius" type="number" min="0.25" max="100" step="0.05" />
-                </label>
-                <button id="saveMapCenterButton" class="button button--primary" type="button">
-                  Save Map Center
-                </button>
-              </div>
-            </section>
-
-            <section class="workspace-section" aria-labelledby="nearbyTowerHeading">
-              <div class="section-heading">
-                <div>
-                  <p class="eyebrow">Nearby Cells</p>
-                  <h2 id="nearbyTowerHeading">OpenCellID Results</h2>
-                </div>
-                <span id="nearbyTowerCountTag" class="tag tag--muted">0 towers</span>
-              </div>
-              <div class="table-wrap">
-                <table class="tower-table">
-                  <thead>
-                    <tr>
-                      <th>Tower</th>
-                      <th>Radio</th>
-                      <th>Distance</th>
-                      <th>Signal</th>
-                      <th>Accuracy</th>
-                      <th>Samples</th>
-                    </tr>
-                  </thead>
-                  <tbody id="nearbyTowerTableBody"></tbody>
-                </table>
-              </div>
-            </section>
-          </section>
-
-          <section
-            id="view-aim"
-            class="app-view"
-            data-view-panel="aim"
+            data-view-panel="signal"
             aria-labelledby="aimHeading"
           >
-            <div class="view-heading">
-              <div>
-                <p class="eyebrow">Placement</p>
-                <h2 id="aimHeading">Live Antenna Aiming</h2>
-              </div>
-              <div class="section-actions">
-                <span id="aimStateTag" class="tag tag--muted">Paused</span>
-                <button id="aimToggleButton" class="button button--primary button--compact" type="button">
-                  Start Aiming
-                </button>
-              </div>
-            </div>
-
-            <section class="workspace-section" aria-labelledby="aimLiveHeading">
+            <section class="workspace-section" aria-labelledby="aimHeading">
               <div class="section-heading">
                 <div>
-                  <p class="eyebrow">Cellular Radio</p>
-                  <h2 id="aimLiveHeading">Live Signal</h2>
+                  <h2 id="aimHeading">Live Signal</h2>
+                  <small id="aimUpdatedTag" class="muted">No samples yet</small>
                 </div>
                 <div class="section-actions">
-                  <span id="aimUpdatedTag" class="tag tag--muted">No samples yet</span>
+                  <span id="aimStateTag" class="tag tag--muted">Paused</span>
+                  <button id="aimToggleButton" class="button button--primary button--compact" type="button">
+                    Start Aiming
+                  </button>
                   <button id="aimResetButton" class="button button--secondary button--compact" type="button">
                     Reset Session
                   </button>
@@ -879,6 +553,93 @@
               <div id="aimMetrics" class="aim-metric-grid"></div>
               <div id="aimStatusMessage" class="message" role="status" aria-live="polite"></div>
             </section>
+
+            <section class="workspace-section map-workspace" aria-labelledby="towerMapHeading">
+              <div class="map-canvas-wrap">
+                <div class="section-heading">
+                  <h2 id="towerMapHeading">Tower Map</h2>
+                  <div class="section-actions">
+                    <span id="mapProviderTag" class="tag tag--muted">OpenCellID</span>
+                    <button id="mapRefreshButton" class="button button--primary" type="button">
+                      Refresh Towers
+                    </button>
+                  </div>
+                </div>
+                <div id="towerMap" class="tower-map"></div>
+              </div>
+
+              <aside class="map-panel" aria-labelledby="towerIdentityHeading">
+                <h3 id="towerIdentityHeading">Connected Cell</h3>
+                <dl id="towerIdentityDetails" class="detail-list"></dl>
+
+                <div class="tower-lock-note">
+                  <strong>Tower selection</strong>
+                  <p>
+                    Stock gateway firmware does not expose a supported command for forcing a
+                    specific tower. Use the map to compare cells, then retest after placement
+                    or antenna changes.
+                  </p>
+                </div>
+
+                <div id="mapStatusMessage" class="message" role="status" aria-live="polite"></div>
+              </aside>
+            </section>
+
+            <section class="workspace-section" aria-labelledby="nearbyTowerHeading">
+              <div class="section-heading">
+                <h2 id="nearbyTowerHeading">Nearby Towers</h2>
+                <span id="nearbyTowerCountTag" class="tag tag--muted">0 towers</span>
+              </div>
+              <div class="table-wrap">
+                <table class="tower-table">
+                  <thead>
+                    <tr>
+                      <th>Tower</th>
+                      <th>Radio</th>
+                      <th>Distance</th>
+                      <th>Signal</th>
+                      <th>Accuracy</th>
+                      <th>Samples</th>
+                    </tr>
+                  </thead>
+                  <tbody id="nearbyTowerTableBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="workspace-section fold-section" aria-labelledby="mapSettingsHeading">
+              <details>
+                <summary>
+                  <strong id="mapSettingsHeading">Map Center</strong>
+                  <small class="muted">Home location and search radius</small>
+                </summary>
+                <div class="button-row map-location-row">
+                  <button id="useBrowserLocationButton" class="button button--secondary" type="button">
+                    Use Browser Location
+                  </button>
+                  <button id="useGatewayLocationButton" class="button button--secondary" type="button">
+                    Use Gateway Location
+                  </button>
+                </div>
+                <div class="map-form-grid">
+                  <label class="field">
+                    <span>Latitude</span>
+                    <input id="mapLatitude" type="number" min="-90" max="90" step="0.000001" />
+                  </label>
+                  <label class="field">
+                    <span>Longitude</span>
+                    <input id="mapLongitude" type="number" min="-180" max="180" step="0.000001" />
+                  </label>
+                  <label class="field">
+                    <span>Radius km</span>
+                    <input id="mapRadius" type="number" min="0.25" max="100" step="0.05" />
+                  </label>
+                  <button id="saveMapCenterButton" class="button button--primary" type="button">
+                    Save Map Center
+                  </button>
+                </div>
+              </details>
+            </section>
           </section>
 
           <section
@@ -888,10 +649,7 @@
             aria-labelledby="settingsHeading"
           >
             <div class="view-heading">
-              <div>
-                <p class="eyebrow">App Settings</p>
-                <h2 id="settingsHeading">Gateway Login and Preferences</h2>
-              </div>
+              <h2 id="settingsHeading">Settings</h2>
               <span id="gatewayLoginState" class="tag tag--muted">Checking</span>
             </div>
 
@@ -1030,10 +788,9 @@
 
               <fieldset class="tool-group settings-card">
                 <legend>Watchdog</legend>
-                <label class="switch-row">
-                  <span>Dry run</span>
-                  <input id="dryRunToggle" type="checkbox" />
-                </label>
+                <p id="watchdogNote" class="muted">
+                  Reboots the gateway when the internet stays down.
+                </p>
                 <label class="field">
                   <span>Checks per hour</span>
                   <input id="testFrequency" type="number" min="1" max="720" step="1" />
@@ -1066,17 +823,30 @@
                   <span id="restartScheduleDetail">Choose at least one day to turn them on.</span>
                 </div>
                 <p class="privacy-note">
-                  The internet drops for a few minutes during each restart. These restarts are real
-                  even with Dry Run on. One is skipped if the gateway restarted recently or has
-                  reached its daily restart limit.
+                  The internet drops for a few minutes during each restart. One is
+                  skipped if the gateway restarted recently or has reached its daily restart
+                  limit.
                 </p>
+              </fieldset>
+
+              <fieldset class="tool-group settings-card">
+                <legend>Support Snapshot</legend>
+                <p class="muted">
+                  A file with the current readings, settings, and recent events for a
+                  support request or to compare later. Passwords, identifiers, and your
+                  location are left out.
+                </p>
+                <div class="button-row">
+                  <button id="downloadSnapshotButton" class="button button--secondary" type="button">
+                    Download Snapshot
+                  </button>
+                </div>
               </fieldset>
             </div>
 
-            <section class="workspace-section raw-gateway-section" aria-labelledby="rawGatewayHeading">
+            <section class="workspace-section fold-section" aria-labelledby="rawGatewayHeading">
               <details>
                 <summary>
-                  <span class="eyebrow">Advanced</span>
                   <strong id="rawGatewayHeading">Raw Gateway Data</strong>
                   <small class="muted">Every field the gateway API returned, with credentials hidden</small>
                 </summary>

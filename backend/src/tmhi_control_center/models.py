@@ -94,7 +94,7 @@ class RuntimeState:
     reboot_count_24h: int = 0
     last_error: str | None = None
 
-    def to_dict(self, now: datetime, *, dry_run: bool, watchdog_enabled: bool) -> dict[str, Any]:
+    def to_dict(self, now: datetime, *, watchdog_enabled: bool) -> dict[str, Any]:
         outage_seconds = None
         if self.failure_started_at is not None:
             outage_seconds = max(0, int((now - self.failure_started_at).total_seconds()))
@@ -123,6 +123,5 @@ class RuntimeState:
             "gateway_error": self.gateway_error,
             "reboot_count_24h": self.reboot_count_24h,
             "last_error": self.last_error,
-            "dry_run": dry_run,
             "watchdog_enabled": watchdog_enabled,
         }

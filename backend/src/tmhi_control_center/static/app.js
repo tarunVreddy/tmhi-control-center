@@ -10,6 +10,7 @@ const ACTIVITY_FILTERS = [
 ];
 const VIEW_STORAGE_KEY = "tmhi-control-center-view";
 const DEFAULT_VIEW = "dashboard";
+const MOVED_VIEWS = { diagnostics: "stability", map: "signal", aim: "signal" };
 const AIM_POLL_INTERVAL_MS = 2000;
 const AIM_MAX_CONSECUTIVE_ERRORS = 5;
 // Readings kept per metric for the aiming charts: five minutes at one every 2s.
@@ -110,18 +111,17 @@ const state = {
   gatewayLoginBusy: false,
   snapshotBusy: false,
   activityFilter: "all",
-  maps: {
-    preview: null,
-    main: null,
-    previewLayer: null,
-    mainLayer: null,
-  },
+  map: null,
+  mapLayer: null,
 };
 
 const ids = [
   "signOutButton",
   "actionMessage",
   "aimMeter",
+  "attentionAction",
+  "attentionNote",
+  "attentionText",
   "aimMeterLabel",
   "aimMeterValue",
   "aimMetrics",
@@ -131,8 +131,6 @@ const ids = [
   "aimSummary",
   "aimToggleButton",
   "aimUpdatedTag",
-  "advancedCellTag",
-  "checkButton",
   "clearOpenCellIdButton",
   "clientCountTag",
   "hidePrivacyAddresses",
@@ -145,17 +143,9 @@ const ids = [
   "ipv6Status",
   "ipv6Detail",
   "connectedMetric",
-  "connectionDetails",
   "cqiTrendChart",
   "darkModeToggle",
-  "dashboardMapPreview",
-  "dashboardNextAction",
-  "dashboardReadinessTag",
-  "dashboardSetupList",
-  "deviceDetails",
   "downloadSnapshotButton",
-  "dryRunMetric",
-  "dryRunToggle",
   "errorBanner",
   "eventsList",
   "activityFilters",
@@ -164,39 +154,28 @@ const ids = [
   "forceReboot",
   "forgetGatewayButton",
   "gatewayButton",
-  "gatewayDetail",
+  "gatewayDetailList",
   "gatewayIdentity",
   "gatewayLoginState",
-  "gatewayMetric",
   "gatewayPassword",
   "gatewayReachTag",
   "gatewaySections",
   "gatewaySubtitle",
-  "homelabPlaybook",
-  "homelabReadinessTag",
-  "homelabScore",
-  "homelabSetupList",
-  "homelabSignalCoach",
-  "homelabSummary",
   "internetDetail",
   "internetMetric",
-  "lastCheckMetric",
-  "lastOnlineMetric",
   "lastRefresh",
   "lookupClientsButton",
   "mapLatitude",
   "mapLongitude",
-  "mapPreviewDetails",
-  "mapPreviewTag",
   "mapProviderTag",
   "mapRadius",
   "mapRefreshButton",
   "mapStatusMessage",
-  "mapTowerLockTag",
   "nearbyTowerCountTag",
   "nearbyTowerTableBody",
   "openCellIdKey",
   "outageBreakdown",
+  "outageCharts",
   "outageCount",
   "outageCountDetail",
   "outageDiagnosis",
@@ -204,12 +183,8 @@ const ids = [
   "outageHourZone",
   "outageMedian",
   "outageMedianDetail",
-  "probeDetail",
-  "probeMetric",
   "probeTableBody",
   "radioCards",
-  "radioModeDetail",
-  "radioModeMetric",
   "rebootButton",
   "restartDays",
   "restartNextRun",
@@ -228,17 +203,13 @@ const ids = [
   "saveOpenCellIdButton",
   "saveSettingsButton",
   "saveWifiButton",
-  "signalMeter",
-  "signalMeterLabel",
-  "signalMeterValue",
-  "signalMetrics",
   "signalQuality",
   "signalScore",
-  "signalStateTag",
-  "signalSummary",
   "sinrTrendChart",
   "stabilityCurrentLabel",
   "stabilityTag",
+  "speedDetail",
+  "speedMetric",
   "speedTestCadence",
   "speedTestConnections",
   "speedTestDataDetail",
@@ -281,7 +252,7 @@ const ids = [
   "uptimeMetric",
   "useBrowserLocationButton",
   "useGatewayLocationButton",
-  "watchdogMetric",
+  "watchdogNote",
   "watchdogPhaseTag",
   "wifiDetails",
   "wifiRadioToggle",
@@ -366,7 +337,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // early, and pick it back up on return unless the pause was deliberate.
     if (document.hidden) {
       stopAiming();
-    } else if (state.activeView === "aim" && !state.aimPaused) {
+    } else if (state.activeView === "signal" && !state.aimPaused) {
       startAiming();
     }
     if (!document.hidden && Date.now() - state.lastLiveRefreshAt >= LIVE_POLL_INTERVAL_MS) {
@@ -377,7 +348,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function bindControls() {
   els.refreshButton.addEventListener("click", () => refreshAll());
-  els.checkButton.addEventListener("click", runCheck);
   els.stabilityCheckButton.addEventListener("click", runCheck);
   els.gatewayButton.addEventListener("click", runGatewayTest);
   els.saveGatewayButton.addEventListener("click", saveGatewayLogin);
@@ -501,8 +471,8 @@ function setTheme(theme, { persist = false } = {}) {
 }
 
 function selectView(name) {
-  // Diagnostics was folded into Stability; a saved choice still lands there.
-  const requestedView = name === "diagnostics" ? "stability" : String(name || DEFAULT_VIEW);
+  // A choice saved before pages were merged still lands on the right one.
+  const requestedView = MOVED_VIEWS[name] || String(name || DEFAULT_VIEW);
   const availableViews = new Set(
     Array.from(document.querySelectorAll("[data-view-panel]")).map((panel) => panel.dataset.viewPanel)
   );
@@ -526,12 +496,12 @@ function activateView(name, { refreshMap = true } = {}) {
   selectView(name);
   // Only poll while the view is on screen; nothing else needs a 2s cadence.
   // An explicit Stop is respected until the button is used again.
-  if (state.activeView === "aim" && !state.aimPaused) {
+  if (state.activeView === "signal" && !state.aimPaused) {
     startAiming();
   } else {
     stopAiming();
   }
-  if (state.activeView === "map") {
+  if (state.activeView === "signal") {
     scheduleMainMapRender();
     if (refreshMap) {
       window.setTimeout(() => {
@@ -644,8 +614,7 @@ async function refreshLiveData() {
     renderHeader();
     renderOverviewMetrics();
     renderRadioStack();
-    renderSignal();
-    renderTelemetryTrends();
+      renderTelemetryTrends();
     renderConnectionStability();
     renderDetails();
     renderRestartSchedule();
@@ -723,7 +692,7 @@ function canReloadForUpdate() {
     state.mapBusy ||
     state.gatewayLoginBusy ||
     state.snapshotBusy ||
-    (state.activeView === "aim" && state.aimTimer)
+    (state.activeView === "signal" && state.aimTimer)
   );
 }
 
@@ -776,7 +745,7 @@ async function downloadSnapshot() {
 
   state.snapshotBusy = true;
   updateControlState();
-  setActionMessage("Building redacted homelab snapshot.", "");
+  setActionMessage("Building the snapshot.", "");
   hideError();
 
   try {
@@ -857,11 +826,9 @@ function renderAll() {
   renderTelemetryTrends();
   renderSpeedTests();
   renderConnectionStability();
-  renderSignal();
   renderDetails();
   renderControls();
   renderClients();
-  renderHomelabInsights();
   renderTowerMapSummary();
   renderProbes();
   renderEvents();
@@ -898,37 +865,21 @@ function renderHeader() {
 function renderOverviewMetrics() {
   const status = state.status || {};
   const overview = state.overview || {};
-  const detection = overview.detection || {};
   const signal = overview.signal || {};
-  const connection = overview.connection || {};
   const system = overview.system || {};
 
   setText(els.internetMetric, booleanLabel(status.internet_online, "Online", "Offline"));
   setTone(els.internetMetric, toneFromBoolean(status.internet_online));
-  setText(els.internetDetail, status.last_error || phaseText(status.phase) || "No check yet");
-
-  const gatewayLabel =
-    detection.model ||
-    status.gateway_model ||
-    detection.name ||
-    status.gateway_name ||
-    booleanLabel(detection.reachable ?? status.gateway_reachable, "Reachable", "Not found");
-  setText(els.gatewayMetric, gatewayLabel);
-  setTone(els.gatewayMetric, toneFromBoolean(detection.reachable ?? status.gateway_reachable));
-  setText(els.gatewayDetail, detection.api_type || status.gateway_api_type || "Local API");
+  setText(
+    els.internetDetail,
+    status.last_error ||
+      (status.last_check_at ? `Checked ${formatTime(new Date(status.last_check_at))}` : "No check yet")
+  );
 
   const score = signal.score;
   setText(els.signalScore, Number.isFinite(score) ? `${score}%` : "--");
   setTone(els.signalScore, toneFromQuality(signal.quality));
   setText(els.signalQuality, signal.quality || "Unknown");
-
-  const mode = connection.mode || connection.network_type || "Unknown";
-  setText(els.radioModeMetric, mode);
-  setTone(els.radioModeMetric, mode === "Unknown" ? "muted" : "info");
-  setText(
-    els.radioModeDetail,
-    compactJoin([connection.operator, connection.band]) || "Cellular link"
-  );
 
   const temperature = system.temperature;
   const hasTemperature = isFiniteReading(temperature?.celsius);
@@ -939,8 +890,8 @@ function renderOverviewMetrics() {
     setText(els.temperatureDetail, `${formatValue(temperature.fahrenheit)} F`);
   }
 
-  setText(els.uptimeMetric, system.uptime || connection.uptime || "--");
-  setTone(els.uptimeMetric, system.uptime || connection.uptime ? "good" : "muted");
+  setText(els.uptimeMetric, system.uptime || "--");
+  setTone(els.uptimeMetric, system.uptime ? "good" : "muted");
   setText(els.uptimeDetail, system.update_state ? `Update ${system.update_state}` : "Gateway runtime");
 
   const clientCount = state.clients?.count ?? state.clients?.devices?.length ?? 0;
@@ -948,383 +899,52 @@ function renderOverviewMetrics() {
   setTone(els.connectedMetric, clientCount ? "info" : "muted");
   setText(els.connectedDetail, clientCount === 1 ? "Connected client" : "Connected clients");
 
-  const probes = `${status.successful_probes || 0} / ${status.total_probes || 0}`;
-  setText(els.probeMetric, probes);
-  setTone(
-    els.probeMetric,
-    status.total_probes && status.successful_probes >= status.total_probes ? "good" : "warn"
-  );
-  setText(els.probeDetail, `${state.config?.minimum_successful_probes || 0} required`);
-
-  setText(els.dryRunMetric, status.dry_run ? "Dry run" : "Live");
-  setTone(els.dryRunMetric, status.dry_run ? "warn" : "good");
-  setText(els.watchdogMetric, status.watchdog_enabled ? "Watchdog enabled" : "Watchdog off");
-
-  setText(
-    els.lastCheckMetric,
-    status.last_check_at ? formatTime(new Date(status.last_check_at)) : "Never"
-  );
-  setText(els.lastOnlineMetric, status.last_online_at ? `Online ${formatDate(status.last_online_at)}` : "Online history");
-
   setText(els.rebootMetric, String(status.reboot_count_24h || 0));
   setTone(els.rebootMetric, status.reboot_count_24h ? "warn" : "muted");
 
   setTag(els.watchdogPhaseTag, phaseText(status.phase) || "Initializing", toneFromPhase(status.phase));
+  renderAttention();
 }
 
-function renderHomelabInsights() {
-  const insights = buildUiInsights();
-  const readiness = insights.readiness;
-  const readinessLabel = `${readiness.score}% ${readiness.label}`;
-  const readinessTone = toneFromReadiness(readiness);
-
-  setTag(els.dashboardReadinessTag, readinessLabel, readinessTone);
-  setTag(els.homelabReadinessTag, readinessLabel, readinessTone);
-  setText(els.dashboardNextAction, readiness.next_best_action);
-  setText(els.homelabScore, `${readiness.score}%`);
-  setText(els.homelabSummary, readiness.summary);
-
-  renderChecklist(els.dashboardSetupList, insights.setup_steps.slice(0, 4), { compact: true });
-  renderChecklist(els.homelabSetupList, insights.setup_steps, { compact: false });
-  renderInsightList(els.homelabSignalCoach, insights.signal_coach);
-  renderPlaybook(els.homelabPlaybook, insights.homelab_cards);
-}
-
-function buildUiInsights() {
-  const setupSteps = buildSetupSteps();
-  return {
-    readiness: buildReadiness(setupSteps),
-    setup_steps: setupSteps,
-    signal_coach: buildSignalCoach(),
-    homelab_cards: buildHomelabCards(),
-  };
-}
-
-function buildReadiness(setupSteps) {
-  const totalWeight = setupSteps.reduce((sum, step) => sum + step.weight, 0) || 1;
-  const earned = setupSteps
-    .filter((step) => step.status === "done" || step.status === "optional")
-    .reduce((sum, step) => sum + step.weight, 0);
-  const score = Math.round((earned / totalWeight) * 100);
-  const next = setupSteps.find((step) => step.status !== "done" && step.status !== "optional");
-  const signalScore = numericScore(state.overview?.signal?.score);
-  const online = state.status?.internet_online;
-  let label = "Needs setup";
-  if (score >= 85 && (!Number.isFinite(signalScore) || signalScore >= 70)) {
-    label = "Dialed in";
-  } else if (score >= 65) {
-    label = "Operational";
-  } else if (online === false) {
-    label = "Needs recovery";
-  }
-
-  let summary = "Start with gateway login, map center, and a baseline signal reading.";
-  if (online === false) {
-    summary = "Internet probes are failing. Check gateway reachability, then run a manual check before rebooting.";
-  } else if (Number.isFinite(signalScore) && signalScore < 50) {
-    summary = "Core setup is usable, but signal quality should be tuned before chasing tower changes.";
-  } else if (score >= 85) {
-    summary = "The key setup pieces are in place. Use checks and snapshots to tune placement over time.";
-  } else if (score >= 65) {
-    summary = "The control center is usable. Finish the remaining setup items to make troubleshooting easier.";
-  }
-
-  return {
-    score,
-    label,
-    summary,
-    next_best_action: next ? next.action : "Run a check after a placement change and save the snapshot.",
-  };
-}
-
-function buildSetupSteps() {
-  const mapConfig = state.config?.map || {};
-  const detection = state.overview?.detection || {};
-  const provider = state.mapData?.provider || {};
-  const center = state.mapData?.map?.center || {};
-  const clients = state.clients?.devices || [];
-  const clientCount = state.clients?.count ?? clients.length;
-  const signalScore = numericScore(state.overview?.signal?.score);
-
-  return [
-    setupStep(
-      "gateway-login",
-      "Gateway login saved",
-      Boolean(state.config?.gateway_password_configured),
-      "Save the admin password once so Wi-Fi, clients, and reboots work without retyping it.",
-      "Open Settings, save the gateway admin password, then press Test.",
-      18
-    ),
-    setupStep(
-      "gateway-api",
-      "Gateway API reachable",
-      detection.reachable === true || state.status?.gateway_reachable === true,
-      "The app needs the local gateway API, usually 192.168.12.1 on port 8080.",
-      "Join the gateway LAN/Wi-Fi and verify the gateway host and port in Settings.",
-      16
-    ),
-    setupStep(
-      "signal-baseline",
-      "Signal baseline captured",
-      Number.isFinite(signalScore),
-      "A baseline lets you compare antenna direction, placement, bands, and tower changes.",
-      "Refresh the dashboard and record RSRP, RSRQ, SINR, band, PCI, and cell ID.",
-      14,
-      { warn: Number.isFinite(signalScore) && signalScore < 50 }
-    ),
-    setupStep(
-      "map-center",
-      "Map center saved",
-      mapConfig.latitude !== null && mapConfig.latitude !== undefined && mapConfig.longitude !== null && mapConfig.longitude !== undefined,
-      "A saved home location makes tower searches and serving-cell estimates much more useful.",
-      "Open Map, use browser location or paste coordinates, then save the map center.",
-      12,
-      { warn: center.source === "public_ip" }
-    ),
-    setupStep(
-      "tower-provider",
-      "Tower lookup ready",
-      Boolean(provider.configured || mapConfig.opencellid_configured),
-      "OpenCellID is optional, but it unlocks nearby tower records and serving-cell map matches.",
-      "Add an OpenCellID key in Settings, then refresh towers on the Map page.",
-      10
-    ),
-    setupStep(
-      "lan-inventory",
-      "LAN inventory loaded",
-      clientCount > 0,
-      "Connected-device inventory helps catch unknown clients and identify which devices are stressing upload.",
-      "Open Devices and run Reverse Lookup after saving the gateway login.",
-      9,
-      { warn: Boolean(state.config?.gateway_password_configured) && clientCount === 0 }
-    ),
-    setupStep(
-      "watchdog-policy",
-      "Watchdog policy reviewed",
-      Boolean(state.status?.dry_run) || Boolean(state.config?.gateway_password_configured),
-      "Dry Run keeps reboot automation safe until the gateway login and recovery behavior have been tested.",
-      "Keep Dry Run on until manual checks and reboot recovery look predictable.",
-      8
-    ),
-  ];
-}
-
-function setupStep(id, title, done, detail, action, weight, { warn = false } = {}) {
-  let status = "todo";
-  let tone = "warn";
-  if (done && warn) {
-    status = "warn";
-    tone = "warn";
-  } else if (done) {
-    status = "done";
-    tone = "good";
-  }
-  return { id, title, status, tone, detail, action, weight };
-}
-
-function buildSignalCoach() {
-  const signal = state.overview?.signal || {};
-  const connection = state.overview?.connection || {};
-  const metrics = Array.isArray(signal.metrics) ? signal.metrics : [];
-  const byKey = Object.fromEntries(metrics.map((metric) => [String(metric.key || "").toLowerCase(), metric]));
-  const tips = [];
-  const sinr = numericScore(byKey.sinr?.score);
-  const rsrp = numericScore(byKey.rsrp?.score);
-  const rsrq = numericScore(byKey.rsrq?.score);
-  const band = String(connection.band || "").toLowerCase();
-
-  if (!Number.isFinite(sinr) && !Number.isFinite(rsrp) && !Number.isFinite(rsrq)) {
-    tips.push(tip("Capture radio metrics", "Refresh after the gateway API responds. RSRP, RSRQ, SINR, band, PCI, and cell ID make every antenna move measurable.", "warn"));
-  }
-  if (Number.isFinite(sinr) && sinr < 70) {
-    tips.push(tip("Prioritize SINR before bars", "Rotate the gateway or directional antenna in small steps and keep the position that improves SINR without crushing RSRP.", sinr >= 45 ? "warn" : "bad"));
-  }
-  if (Number.isFinite(rsrp) && rsrp < 60) {
-    tips.push(tip("Improve received power", "Move the gateway higher, closer to an exterior wall/window, or aim the antenna at the best mapped cell.", rsrp >= 35 ? "warn" : "bad"));
-  }
-  if (Number.isFinite(rsrq) && rsrq < 55) {
-    tips.push(tip("Watch congestion and reflections", "Weak RSRQ often means noisy or loaded air. Compare another band/tower before assuming the closest site is best.", "warn"));
-  }
-  if (band.includes("n41")) {
-    tips.push(tip("n41 detected", "n41 can be excellent for download. If upload or latency is weak, compare gateway placement and antenna direction.", "info"));
-  }
-  if (state.mapData?.connected?.location) {
-    tips.push(tip("Serving tower is mapped", "Use the map line as an aiming baseline, then run a check after each antenna or placement change.", "good"));
-  }
-  tips.push(tip("Make repeatable changes", "Change one thing at a time, wait for the gateway to settle, then compare signal, ping, loss, and connected cell.", "info"));
-  return tips.slice(0, 6);
-}
-
-function buildHomelabCards() {
-  const clients = state.clients?.devices || [];
-  const clientCount = state.clients?.count ?? clients.length;
-  const signalScore = numericScore(state.overview?.signal?.score);
-  const radioEnabled = state.wifi?.radio_enabled;
-  const provider = state.mapData?.provider || {};
-  return [
-    {
-      title: "Router offload mode",
-      tone: radioEnabled === false ? "good" : "info",
-      summary:
-        radioEnabled === false
-          ? "Gateway Wi-Fi radios are off. Your own router can own Wi-Fi, DNS, VLANs, and SQM."
-          : "Use Devices to turn gateway Wi-Fi off when an external router handles the LAN.",
-      actions: [
-        "Put your router WAN behind the gateway LAN.",
-        "Run DHCP, DNS, VLANs, and Wi-Fi from the router.",
-        "Document double-NAT or port-forwarding limits for services.",
-      ],
-    },
-    {
-      title: "Upload and latency tuning",
-      tone: Number.isFinite(signalScore) && signalScore < 50 ? "warn" : "info",
-      summary: "Use SQM/QoS on your own router to protect video calls, gaming, VPN, and remote access from upload bufferbloat.",
-      actions: [
-        "Measure real upload at different times of day.",
-        "Set SQM uplink slightly below stable upload speed.",
-        "Retest ping under load after each change.",
-      ],
-    },
-    {
-      title: "Tower and antenna notebook",
-      tone: provider.nearby_loaded ? "good" : "info",
-      summary: "Track band, PCI, cell ID, SINR, RSRP, speed, and antenna direction so changes are repeatable.",
-      actions: [
-        "Save the map center.",
-        "Refresh nearby towers.",
-        "Run a check after each antenna angle or gateway placement change.",
-      ],
-    },
-    {
-      title: "LAN inventory",
-      tone: clientCount ? "good" : "warn",
-      summary: `${clientCount} connected device${clientCount === 1 ? "" : "s"} loaded.`,
-      actions: [
-        "Run reverse lookup after adding the gateway login.",
-        "Rename important devices in your router/DNS notes.",
-        "Watch for unknown clients before blaming the cellular link.",
-      ],
-    },
-    {
-      title: "Recovery discipline",
-      tone: state.status?.dry_run ? "warn" : "good",
-      summary: "Keep changes reversible: backup configs, export snapshots, and avoid live reboot automation until recovery is proven.",
-      actions: [
-        "Download a snapshot before making changes.",
-        "Keep Dry Run on during first setup.",
-        "Power the gateway and router from a UPS if possible.",
-      ],
-    },
-    {
-      title: "Event context",
-      tone: "info",
-      summary: `${state.events.length} recent event${state.events.length === 1 ? "" : "s"} in the local log.`,
-      actions: [
-        "Compare outages with weather, load, tower changes, and router logs.",
-        "Keep snapshots with antenna placement notes.",
-      ],
-    },
-  ];
-}
-
-function renderChecklist(container, steps, { compact }) {
-  replaceChildren(container);
-  if (!steps.length) {
-    container.append(emptyNode("No setup items are available yet."));
-    return;
-  }
-  for (const step of steps) {
-    const item = document.createElement("article");
-    item.className = `check-item check-item--${step.tone || "muted"}`;
-
-    const status = document.createElement("span");
-    status.className = "check-status";
-    status.textContent = step.status === "todo" ? "Next" : humanize(step.status);
-
-    const body = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = step.title;
-    const detail = document.createElement("p");
-    detail.textContent = step.detail;
-    body.append(title, detail);
-    if (!compact || step.status !== "done") {
-      const action = document.createElement("small");
-      action.textContent = step.action;
-      body.append(action);
-    }
-
-    item.append(status, body);
-    container.append(item);
+// One line above the tiles, shown only while something needs doing.
+function renderAttention() {
+  const item = attentionItem();
+  els.attentionNote.hidden = !item;
+  if (item) {
+    els.attentionNote.dataset.view = item.view;
+    setText(els.attentionText, item.text);
+    setText(els.attentionAction, item.action);
   }
 }
 
-function renderInsightList(container, insights) {
-  replaceChildren(container);
-  if (!insights.length) {
-    container.append(emptyNode("No recommendations yet."));
-    return;
+function attentionItem() {
+  const reachable = state.overview?.detection?.reachable ?? state.status?.gateway_reachable;
+  if (reachable === false) {
+    return {
+      text: "The gateway is not answering on the local network.",
+      action: "Open Settings",
+      view: "settings",
+    };
   }
-  for (const insight of insights) {
-    const item = document.createElement("article");
-    item.className = `insight-card insight-card--${insight.tone || "info"}`;
-    const title = document.createElement("strong");
-    title.textContent = insight.title;
-    const detail = document.createElement("p");
-    detail.textContent = insight.detail;
-    item.append(title, detail);
-    container.append(item);
+  if (state.status?.internet_online === false) {
+    return {
+      text: "Internet checks are failing.",
+      action: "Open Stability",
+      view: "stability",
+    };
   }
-}
-
-function renderPlaybook(container, cards) {
-  replaceChildren(container);
-  if (!cards.length) {
-    container.append(emptyNode("No playbook items yet."));
-    return;
+  if (state.config && !state.config.gateway_password_configured) {
+    return {
+      text: "Save the gateway login to use reboots, Wi-Fi, and the device list.",
+      action: "Open Settings",
+      view: "settings",
+    };
   }
-  for (const card of cards) {
-    const item = document.createElement("article");
-    item.className = `playbook-card playbook-card--${card.tone || "info"}`;
-    const title = document.createElement("strong");
-    title.textContent = card.title;
-    const summary = document.createElement("p");
-    summary.textContent = card.summary;
-    const list = document.createElement("ul");
-    for (const action of card.actions || []) {
-      const row = document.createElement("li");
-      row.textContent = action;
-      list.append(row);
-    }
-    item.append(title, summary, list);
-    container.append(item);
-  }
-}
-
-function tip(title, detail, tone) {
-  return { title, detail, tone };
-}
-
-function toneFromReadiness(readiness) {
-  if (readiness.label === "Dialed in") {
-    return "good";
-  }
-  if (readiness.label === "Operational") {
-    return "info";
-  }
-  if (readiness.label === "Needs recovery") {
-    return "bad";
-  }
-  return "warn";
+  return null;
 }
 
 function renderRadioStack() {
   const radios = Array.isArray(state.overview?.radios) ? state.overview.radios : [];
-  const advanced = Boolean(state.overview?.telemetry?.advanced_cell_available);
-  setTag(
-    els.advancedCellTag,
-    advanced ? "Advanced cell data" : "Basic telemetry",
-    advanced ? "good" : "muted"
-  );
   setText(
     els.telemetryFreshness,
     state.overview?.observed_at ? `Sampled ${formatDate(state.overview.observed_at)}` : "Waiting for data"
@@ -1663,6 +1283,14 @@ function renderSpeedTests() {
       : `${profileLabel} profile`,
   );
 
+  setText(els.speedMetric, formatSpeedResult(latest?.download_mbps));
+  setTone(els.speedMetric, latest ? "info" : "muted");
+  setText(
+    els.speedDetail,
+    latest
+      ? `${formatSpeedResult(latest.upload_mbps)} up, ${formatDate(latest.observed_at)}`
+      : "No recent test"
+  );
   setText(els.speedTestDownload, formatSpeedResult(latest?.download_mbps));
   setText(els.speedTestUpload, formatSpeedResult(latest?.upload_mbps));
   setText(els.speedTestLatency, formatMillisecondResult(latest?.latency_ms));
@@ -1874,8 +1502,11 @@ function renderConnectionStability() {
   );
 
   renderIpv6Summary(history.ipv6);
-  renderOutageHours(outages);
-  renderOutageBreakdown(outages);
+  els.outageCharts.hidden = !outageCount;
+  if (outageCount) {
+    renderOutageHours(outages);
+    renderOutageBreakdown(outages);
+  }
   renderConnectionTimeline();
 }
 
@@ -1913,8 +1544,7 @@ function renderOutageHours(outages) {
   );
   replaceChildren(els.outageHourChart);
   const hourly = Array.isArray(outages.hourly) ? outages.hourly : [];
-  if (!outages.count || hourly.length !== 24) {
-    els.outageHourChart.append(emptyNode("No outages in this range."));
+  if (hourly.length !== 24) {
     return;
   }
 
@@ -2531,11 +2161,6 @@ function formatRelative(time) {
 function renderOutageBreakdown(outages) {
   replaceChildren(els.outageBreakdown);
   const buckets = Array.isArray(outages.duration_buckets) ? outages.duration_buckets : [];
-  if (!outages.count) {
-    els.outageBreakdown.append(emptyNode("No outages in this range."));
-    setText(els.outageDiagnosis, "");
-    return;
-  }
   const largest = Math.max(1, ...buckets.map((bucket) => bucket.count));
   for (const bucket of buckets) {
     const row = document.createElement("div");
@@ -2850,47 +2475,17 @@ function isFiniteReading(value) {
   return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
 }
 
-function renderSignal() {
-  const signal = state.overview?.signal || {};
-  const score = Number.isFinite(signal.score) ? signal.score : 0;
-  const quality = signal.quality || "Unknown";
-
-  els.signalMeter.style.setProperty("--score", String(Math.max(0, Math.min(100, score))));
-  els.signalMeter.dataset.rating = toneFromQuality(quality);
-  setText(els.signalMeterValue, Number.isFinite(signal.score) ? `${signal.score}%` : "--");
-  setText(els.signalMeterLabel, quality);
-  setText(els.signalSummary, signal.summary || "Gateway signal metrics are not available.");
-  setTag(els.signalStateTag, quality, toneFromQuality(quality));
-
-  replaceChildren(els.signalMetrics);
-  const metrics = Array.isArray(signal.metrics) ? signal.metrics : [];
-  if (!metrics.length) {
-    els.signalMetrics.append(emptyNode("No signal metrics found yet."));
-    return;
-  }
-
-  for (const metric of metrics) {
-    const item = document.createElement("article");
-    item.className = `mini-metric mini-metric--${toneFromQuality(metric.rating)}`;
-
-    const label = document.createElement("span");
-    label.textContent = metric.label || humanize(metric.key);
-
-    const value = document.createElement("strong");
-    value.textContent = metric.display || formatValue(metric.value);
-
-    const source = document.createElement("small");
-    source.textContent = metric.source || "";
-
-    item.append(label, value, source);
-    els.signalMetrics.append(item);
-  }
+function renderDetails() {
+  renderDetailList(els.gatewayDetailList, gatewayDetailData(), "No gateway data yet.");
+  renderDetailList(els.wifiDetails, wifiDetailData(), wifiEmptyText());
 }
 
-function renderDetails() {
-  renderDetailList(els.connectionDetails, state.overview?.connection, "No cellular session data yet.");
-  renderDetailList(els.deviceDetails, deviceDetailData(), "No device data yet.");
-  renderDetailList(els.wifiDetails, wifiDetailData(), wifiEmptyText());
+function gatewayDetailData() {
+  // The band, cell, and uptime already have a place in the radio cards and
+  // tiles above.
+  const { band, cell_id, uptime, ...connection } = state.overview?.connection || {};
+  const device = Object.entries(deviceDetailData()).filter(([, value]) => hasValue(value));
+  return { ...connection, ...Object.fromEntries(device) };
 }
 
 function deviceDetailData() {
@@ -2961,7 +2556,7 @@ function renderDetailList(container, data, emptyText) {
     row.className = "detail-row";
 
     const dt = document.createElement("dt");
-    dt.textContent = detailLabels[key] || humanize(key);
+    dt.textContent = detailLabels[key] || (/[A-Z]/.test(key) ? key : humanize(key));
 
     const dd = document.createElement("dd");
     dd.textContent = formatValue(value);
@@ -2973,7 +2568,7 @@ function renderDetailList(container, data, emptyText) {
 
 function renderControls() {
   if (state.config) {
-    els.dryRunToggle.checked = Boolean(state.config.dry_run);
+    setText(els.watchdogNote, watchdogNote(state.config));
     els.testFrequency.value = String(state.config.tests_per_hour || 180);
   }
   renderWifiControls();
@@ -2996,6 +2591,20 @@ function renderControls() {
   }
 
   updateControlState();
+}
+
+function watchdogNote(config) {
+  if (!config.watchdog_enabled) {
+    return "Automatic reboots are off because WATCHDOG_ENABLED is false.";
+  }
+  if (!config.gateway_password_configured) {
+    return "Save the gateway login so the gateway can be rebooted when the internet stays down.";
+  }
+  const wait = formatOutageDuration(config.reboot_cooldown_seconds);
+  return (
+    `Reboots the gateway when the internet has been down for ${formatOutageDuration(config.failure_threshold_seconds)}, ` +
+    `at most once every ${wait} and ${config.max_reboots_per_24h} times in 24 hours.`
+  );
 }
 
 function restartDayInputs() {
@@ -3189,17 +2798,10 @@ function deviceGuessNode(identification) {
 
 function renderTowerMapSummary() {
   const data = state.mapData || {};
-  const identity = data.connected?.identity || {};
   const provider = data.provider || {};
-  const hasIdentity = Boolean(identity.cell_id || identity.pci || identity.band);
   const providerReady = Boolean(provider.configured);
   const nearbyCount = Array.isArray(data.nearby) ? data.nearby.length : 0;
 
-  setTag(
-    els.mapPreviewTag,
-    hasIdentity ? "Cell detected" : "No tower ID",
-    hasIdentity ? "info" : "muted"
-  );
   setTag(
     els.mapProviderTag,
     providerReady
@@ -3209,7 +2811,6 @@ function renderTowerMapSummary() {
       : "Add OpenCellID key",
     providerReady ? "good" : "warn"
   );
-  setTag(els.mapTowerLockTag, "Tower lock unsupported", "warn");
   setTag(
     els.nearbyTowerCountTag,
     `${nearbyCount} ${nearbyCount === 1 ? "tower" : "towers"}`,
@@ -3243,6 +2844,19 @@ function renderMapInputs(data) {
   }
 }
 
+// Gateways often report only the tower's eNB/gNB ID as the connection's cell.
+// When a radio lists that same number as its node, name it that way and take
+// the cell ID from the radio.
+function cellIdentity(value) {
+  const radios = Array.isArray(state.overview?.radios) ? state.overview.radios : [];
+  const cell = radios
+    .map((radio) => radio.cell || {})
+    .find((item) => hasValue(item.node_id) && String(item.node_id) === String(value));
+  return cell
+    ? { cell_id: cell.cell_id, [cell.node_label || "Node ID"]: value }
+    : { cell_id: value };
+}
+
 function renderTowerIdentityDetails(data) {
   const identity = data.connected?.identity || {};
   const location = data.connected?.location || null;
@@ -3252,7 +2866,7 @@ function renderTowerIdentityDetails(data) {
     network_type: identity.network_type,
     band: identity.band,
     pci: identity.pci,
-    cell_id: identity.cell_id,
+    ...cellIdentity(identity.cell_id),
     lac: identity.lac,
     mcc: identity.mcc,
     mnc: identity.mnc,
@@ -3269,16 +2883,6 @@ function renderTowerIdentityDetails(data) {
     els.towerIdentityDetails,
     details,
     "No serving-cell identity has been reported by the gateway yet."
-  );
-  renderDetailList(
-    els.mapPreviewDetails,
-    {
-      radio: identity.radio,
-      band: identity.band,
-      pci: identity.pci,
-      cell_id: identity.cell_id,
-    },
-    "Open Map to configure a center and tower data source."
   );
 }
 
@@ -3344,13 +2948,13 @@ function renderMapStatus(data) {
 }
 
 function renderMaps(data) {
-  renderLeafletMap("preview", els.dashboardMapPreview, data, { preview: true });
   if (isMapViewVisible()) {
-    renderLeafletMap("main", els.towerMap, data, { preview: false });
+    renderLeafletMap(data);
   }
 }
 
-function renderLeafletMap(key, container, data, { preview }) {
+function renderLeafletMap(data) {
+  const container = els.towerMap;
   if (!container) {
     return;
   }
@@ -3358,23 +2962,22 @@ function renderLeafletMap(key, container, data, { preview }) {
     container.textContent = "Map library is loading.";
     return;
   }
-  if (!preview && !isElementRenderable(container)) {
+  if (!isElementRenderable(container)) {
     scheduleMainMapRender(120);
     return;
   }
 
-  const map = ensureLeafletMap(key, container, { preview });
+  const map = ensureLeafletMap(container);
   if (!map) {
     return;
   }
 
-  const layerKey = key === "preview" ? "previewLayer" : "mainLayer";
-  if (state.maps[layerKey]) {
-    state.maps[layerKey].remove();
+  if (state.mapLayer) {
+    state.mapLayer.remove();
   }
 
   const layer = window.L.layerGroup().addTo(map);
-  state.maps[layerKey] = layer;
+  state.mapLayer = layer;
 
   const center = mapCenter(data);
   const points = [];
@@ -3385,7 +2988,7 @@ function renderLeafletMap(key, container, data, { preview }) {
     const position = [home.latitude, home.longitude];
     points.push(position);
     window.L.circleMarker(position, {
-      radius: preview ? 7 : 8,
+      radius: 8,
       color: "#2563eb",
       weight: 2,
       fillColor: "#2563eb",
@@ -3399,7 +3002,7 @@ function renderLeafletMap(key, container, data, { preview }) {
     const position = [connectedTower.latitude, connectedTower.longitude];
     points.push(position);
     window.L.circleMarker(position, {
-      radius: preview ? 9 : 10,
+      radius: 10,
       color: "#e20074",
       weight: 3,
       fillColor: "#e20074",
@@ -3409,12 +3012,12 @@ function renderLeafletMap(key, container, data, { preview }) {
       .bindTooltip("Serving tower", {
         direction: "top",
         offset: [0, -8],
-        permanent: !preview,
+        permanent: true,
         className: "tower-tooltip tower-tooltip--connected",
       })
       .addTo(layer);
 
-    if (connectedTower.range_m && !preview) {
+    if (connectedTower.range_m) {
       window.L.circle(position, {
         radius: connectedTower.range_m,
         color: "#e20074",
@@ -3425,30 +3028,28 @@ function renderLeafletMap(key, container, data, { preview }) {
     }
   }
 
-  if (!preview) {
-    for (const tower of data.nearby || []) {
-      if (!Number.isFinite(tower.latitude) || !Number.isFinite(tower.longitude)) {
-        continue;
-      }
-      const position = [tower.latitude, tower.longitude];
-      const isConnected = connectedTower && tower.id === connectedTower.id;
-      if (isConnected) {
-        continue;
-      }
-      points.push(position);
-      window.L.circleMarker(position, {
-        radius: isConnected ? 10 : 7,
-        color: isConnected ? "#e20074" : "#0f766e",
-        weight: isConnected ? 3 : 2,
-        fillColor: isConnected ? "#e20074" : "#0f766e",
-        fillOpacity: isConnected ? 0.82 : 0.66,
-      })
-        .bindPopup(towerPopup(tower, isConnected ? "Connected tower" : "Nearby tower"))
-        .addTo(layer);
+  for (const tower of data.nearby || []) {
+    if (!Number.isFinite(tower.latitude) || !Number.isFinite(tower.longitude)) {
+      continue;
     }
+    const position = [tower.latitude, tower.longitude];
+    const isConnected = connectedTower && tower.id === connectedTower.id;
+    if (isConnected) {
+      continue;
+    }
+    points.push(position);
+    window.L.circleMarker(position, {
+      radius: isConnected ? 10 : 7,
+      color: isConnected ? "#e20074" : "#0f766e",
+      weight: isConnected ? 3 : 2,
+      fillColor: isConnected ? "#e20074" : "#0f766e",
+      fillOpacity: isConnected ? 0.82 : 0.66,
+    })
+      .bindPopup(towerPopup(tower, isConnected ? "Connected tower" : "Nearby tower"))
+      .addTo(layer);
   }
 
-  if (home && connectedTower && !preview) {
+  if (home && connectedTower) {
     window.L.polyline(
       [
         [home.latitude, home.longitude],
@@ -3465,7 +3066,7 @@ function renderLeafletMap(key, container, data, { preview }) {
   if (!points.length) {
     points.push([center.latitude, center.longitude]);
     window.L.circleMarker(points[0], {
-      radius: preview ? 7 : 8,
+      radius: 8,
       color: "#64748b",
       weight: 2,
       fillColor: "#64748b",
@@ -3475,10 +3076,10 @@ function renderLeafletMap(key, container, data, { preview }) {
       .addTo(layer);
   }
 
-  if (points.length > 1 && !preview) {
+  if (points.length > 1) {
     map.fitBounds(window.L.latLngBounds(points), { padding: [28, 28], maxZoom: 14 });
   } else {
-    map.setView(points[0], center.source === "default_us" ? 4 : preview ? 11 : 12);
+    map.setView(points[0], center.source === "default_us" ? 4 : 12);
   }
   window.setTimeout(() => map.invalidateSize(), 0);
 }
@@ -3489,11 +3090,9 @@ function scheduleMainMapRender(delay = 0) {
       if (!isMapViewVisible()) {
         return;
       }
-      renderLeafletMap("main", els.towerMap, mapRenderData(), { preview: false });
-      invalidateMaps();
+      renderLeafletMap(mapRenderData());
       window.setTimeout(() => {
-        renderLeafletMap("main", els.towerMap, mapRenderData(), { preview: false });
-        invalidateMaps();
+        renderLeafletMap(mapRenderData());
       }, 180);
     });
   }, delay);
@@ -3523,30 +3122,19 @@ function mapRenderData() {
   };
 }
 
-function ensureLeafletMap(key, container, { preview }) {
-  if (state.maps[key]) {
-    return state.maps[key];
+function ensureLeafletMap(container) {
+  if (state.map) {
+    return state.map;
   }
 
   try {
-    const map = window.L.map(container, {
-      attributionControl: true,
-      zoomControl: !preview,
-      dragging: !preview,
-      scrollWheelZoom: !preview,
-      doubleClickZoom: !preview,
-      boxZoom: !preview,
-      keyboard: !preview,
-      tap: !preview,
-    });
+    const map = window.L.map(container);
     window.L.tileLayer(MAP_TILE_URL, {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors",
     }).addTo(map);
-    if (!preview) {
-      window.L.control.scale({ imperial: true, metric: true }).addTo(map);
-    }
-    state.maps[key] = map;
+    window.L.control.scale({ imperial: true, metric: true }).addTo(map);
+    state.map = map;
     return map;
   } catch (error) {
     container.textContent = `Map could not initialize: ${error.message}`;
@@ -3555,7 +3143,7 @@ function ensureLeafletMap(key, container, { preview }) {
 }
 
 function isMapViewVisible() {
-  const panel = document.querySelector('[data-view-panel="map"]');
+  const panel = document.querySelector('[data-view-panel="signal"]');
   return Boolean(panel?.classList.contains("is-active") && isElementRenderable(els.towerMap));
 }
 
@@ -3576,14 +3164,6 @@ function mapCenter(data) {
       : DEFAULT_MAP_CENTER.longitude,
     source: center.source || "default_us",
   };
-}
-
-function invalidateMaps() {
-  for (const map of [state.maps.preview, state.maps.main]) {
-    if (map) {
-      window.setTimeout(() => map.invalidateSize(), 0);
-    }
-  }
 }
 
 function towerPopup(tower, title) {
@@ -3828,7 +3408,7 @@ function stopAiming() {
 async function pollAimSignal() {
   // The timer is stopped on hide and on leaving the view, so this is only a
   // guard against a poll already in flight when either happens.
-  if (document.hidden || state.activeView !== "aim") {
+  if (document.hidden || state.activeView !== "signal") {
     return;
   }
 
@@ -3952,10 +3532,9 @@ function renderAim() {
   );
 
   const observed = new Date(snapshot.observed_at);
-  setTag(
+  setText(
     els.aimUpdatedTag,
-    Number.isNaN(observed.getTime()) ? "Updated" : `Updated ${observed.toLocaleTimeString()}`,
-    "muted",
+    Number.isNaN(observed.getTime()) ? "Updated" : `Updated ${observed.toLocaleTimeString()}`
   );
 
   renderAimMetrics();
@@ -4405,18 +3984,10 @@ async function saveSettings() {
     return;
   }
 
-  if (!els.dryRunToggle.checked && !state.config?.gateway_password_configured) {
-    activateView("settings", { refreshMap: false });
-    setActionMessage("Save the gateway admin password before turning Dry Run off.", "error");
-    els.gatewayPassword.focus();
-    return;
-  }
-
   await runAction("Saving settings.", async () => {
     state.config = await api("/api/settings", {
       method: "POST",
       body: {
-        dry_run: els.dryRunToggle.checked,
         tests_per_hour: testsPerHour,
       },
     });
@@ -4626,7 +4197,6 @@ function updateControlState() {
   els.refreshButton.disabled = state.refreshing;
   els.refreshClientsButton.disabled = busy || !configured;
   els.lookupClientsButton.disabled = busy || !configured;
-  els.checkButton.disabled = busy;
   els.stabilityCheckButton.disabled = busy;
   els.gatewayButton.disabled = busy || (!configured && !hasPassword);
   els.saveGatewayButton.disabled = busy || !hasPassword;
@@ -4645,7 +4215,6 @@ function updateControlState() {
   els.rememberPassword.disabled = busy;
   els.wifiSsid.disabled = busy || !configured;
   els.wifiRadioToggle.disabled = busy || !configured;
-  els.dryRunToggle.disabled = busy;
   els.testFrequency.disabled = busy;
   els.forceReboot.disabled = busy;
   els.mapRefreshButton.disabled = busy;
@@ -4724,7 +4293,7 @@ function toneFromPhase(phase) {
   if (phase === "online") {
     return "good";
   }
-  if (phase.includes("grace") || phase.includes("cooldown") || phase.includes("dry_run")) {
+  if (phase.includes("grace") || phase.includes("cooldown") || phase === "login_needed") {
     return "warn";
   }
   if (phase.includes("error") || phase.includes("failed") || phase.includes("outage")) {
@@ -4808,17 +4377,6 @@ function hasValue(value) {
     return Boolean(value.trim());
   }
   return true;
-}
-
-function numericScore(value) {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === "string" && value.trim()) {
-    const number = Number.parseFloat(value.replace("%", ""));
-    return Number.isFinite(number) ? number : NaN;
-  }
-  return NaN;
 }
 
 function formatValue(value) {

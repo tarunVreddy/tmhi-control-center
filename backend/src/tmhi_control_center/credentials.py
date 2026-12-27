@@ -16,7 +16,6 @@ DEFAULT_MANAGED_ENV_VALUES: tuple[tuple[str, str], ...] = (
     ("MAP_RADIUS_KM", "0.8"),
     ("PUBLIC_IP_LOCATION_ENABLED", "true"),
     ("OPENCELLID_API_KEY", ""),
-    ("DRY_RUN", "true"),
     ("WATCHDOG_ENABLED", "true"),
     ("CHECK_INTERVAL_SECONDS", "20"),
     ("FAILURE_THRESHOLD_SECONDS", "180"),

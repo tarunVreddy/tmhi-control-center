@@ -124,7 +124,6 @@ class Watchdog:
             self.state.reboot_count_24h = await self.store.reboots_last_24h(now)
             return self.state.to_dict(
                 now,
-                dry_run=self.settings.dry_run,
                 watchdog_enabled=self.settings.watchdog_enabled,
             )
 
@@ -235,6 +234,17 @@ class Watchdog:
         await self._attempt_automatic_reboot(now)
 
     async def _attempt_automatic_reboot(self, now: datetime) -> None:
+        if not self.settings.gateway_password:
+            previous_phase = await self._get_phase()
+            await self._set_phase("login_needed")
+            if previous_phase != "login_needed":
+                await self.store.record(
+                    "reboot_login_needed",
+                    "Internet is down, but no gateway login is saved to reboot it with",
+                    timestamp=now,
+                )
+            return
+
         reboot_count = await self.store.reboots_last_24h(now)
         async with self._state_lock:
             self.state.reboot_count_24h = reboot_count
@@ -273,9 +283,7 @@ class Watchdog:
                 )
             return
 
-        await self._perform_reboot(
-            now, source="automatic", force=False, dry_run=self.settings.dry_run
-        )
+        await self._perform_reboot(now, source="automatic", force=False)
 
     async def _diagnose_outage(self) -> dict[str, Any] | None:
         if self.outage_diagnoser is None:
@@ -302,21 +310,19 @@ class Watchdog:
     async def manual_reboot(self, *, force: bool = False) -> dict[str, Any]:
         """Reboot the gateway now, on request.
 
-        Dry Run governs only the watchdog's automatic reboots, so this always
-        sends a live reboot. The cooldown and 24h cap still apply unless forced.
+        The cooldown and 24h cap still apply unless forced.
         """
-        return await self._live_reboot(source="manual", force=force, raise_on_failure=True)
+        return await self._requested_reboot(source="manual", force=force, raise_on_failure=True)
 
     async def scheduled_reboot(self) -> dict[str, Any]:
         """Reboot the gateway because the user's restart schedule says so.
 
-        Live even in Dry Run, like a manual reboot: choosing the days and time is
-        the user's request. The cooldown and 24h cap always apply. A failure at
-        the gateway is recorded, not raised.
+        The cooldown and 24h cap always apply. A failure at the gateway is
+        recorded, not raised.
         """
-        return await self._live_reboot(source="scheduled", force=False, raise_on_failure=False)
+        return await self._requested_reboot(source="scheduled", force=False, raise_on_failure=False)
 
-    async def _live_reboot(
+    async def _requested_reboot(
         self, *, source: str, force: bool, raise_on_failure: bool
     ) -> dict[str, Any]:
         if not self.settings.gateway_password:
@@ -343,7 +349,6 @@ class Watchdog:
                 now,
                 source=source,
                 force=force,
-                dry_run=False,
                 raise_on_failure=raise_on_failure,
             )
             return await self.status_snapshot()
@@ -352,7 +357,7 @@ class Watchdog:
         reachable = await self.gateway.is_reachable()
         if not reachable:
             return {"reachable": False, "authenticated": False}
-        if self.settings.dry_run and not self.settings.gateway_password:
+        if not self.settings.gateway_password:
             return {
                 "reachable": True,
                 "authenticated": False,
@@ -367,23 +372,8 @@ class Watchdog:
         *,
         source: str,
         force: bool,
-        dry_run: bool,
         raise_on_failure: bool = False,
     ) -> None:
-        if dry_run:
-            await self.store.record(
-                "reboot_dry_run",
-                "Dry run: gateway reboot would have been requested",
-                {"source": source, "force": force},
-                timestamp=now,
-            )
-            logger.warning("DRY RUN: gateway reboot would have been requested")
-            async with self._state_lock:
-                self.state.phase = "dry_run_reboot"
-                self.state.failure_started_at = None
-                self.state.gateway_reachable = True
-            return
-
         await self._set_phase("rebooting")
         try:
             result = await self.gateway.reboot()
