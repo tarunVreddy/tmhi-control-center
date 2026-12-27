@@ -6,9 +6,8 @@ TMHI Control Center runs locally in Docker and gives users a cleaner way to view
 gateway status, signal quality, cellular details, connected devices, tower map
 data, Wi-Fi settings, and diagnostics.
 
-It also includes a Homelab control room with a setup score, next-best-action
-guidance, signal and antenna coaching, router offload/SQM planning, and redacted
-snapshot export.
+It also includes a live signal page for aiming and placing the gateway, and a
+redacted snapshot export.
 
 This is an unofficial community project. It is not affiliated with, endorsed by,
 or supported by T-Mobile.
@@ -99,8 +98,7 @@ Username: admin
 - Connected-device list with best-effort vendor/device identification.
 - Tower map using Leaflet, OpenStreetMap, and optional OpenCellID data.
 - Public-IP or saved-location map centering.
-- Homelab readiness checklist, setup coach, signal tuning tips, and router
-  offload/SQM workflow guidance.
+- Live signal readings every 2 seconds for aiming and placing the gateway.
 - Redacted troubleshooting snapshot export for before/after placement notes.
 - Connectivity probes, event history, and diagnostic sweeps.
 - Reboot safety logic with dry-run mode, grace periods, cooldowns, and daily

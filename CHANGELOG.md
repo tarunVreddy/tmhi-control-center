@@ -31,11 +31,17 @@ All notable changes to this new project will be documented here.
 - Added a Homelab readiness engine and `/api/homelab/snapshot` endpoint for
   setup scoring, next-best-action guidance, signal coaching, playbook cards,
   and redacted troubleshooting export.
-- Added a dedicated web Homelab page with setup checklist, signal/antenna coach,
-  router offload/SQM playbook, and snapshot download.
+
+### Changed
+
+- Simplified the dashboard to five pages. Map and Aim are now one `Signal` page,
+  speed tests moved to `Stability`, and the top tiles, connection details, and
+  device details no longer repeat each other.
 
 ### Removed
 
+- Removed the Homelab page and the dashboard's Setup Coach. Settings has the
+  snapshot download, and the snapshot still includes the readiness advice.
 - Removed the native Android app and its APK build workflow. The web dashboard
   works on phones. `docs/GATEWAY_WIFI_API.md` records the Wi-Fi backup calls
   only that app used.
@@ -48,6 +54,8 @@ All notable changes to this new project will be documented here.
 
 ### Fixed
 
+- Fixed the tower's eNB/gNB ID being labeled as the cell ID, and the connection
+  details showing uptime in raw seconds.
 - Fixed the shared Homelab snapshot, which included the saved map location,
   tower distances, and unmasked identifiers in its raw gateway data.
 - Fixed startup failing when Dry Run was off and no gateway password was saved.
