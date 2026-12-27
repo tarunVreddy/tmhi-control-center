@@ -69,6 +69,9 @@ const SPEED_TEST_RUNS_PER_DAY = {
   monthly: 1 / 30,
 };
 
+// Signing in saves the gateway password, so this shows only with sign-in off.
+const NO_LOGIN_TEXT = "Set GATEWAY_PASSWORD to the gateway admin password and restart the app.";
+
 const state = {
   aimTimer: null,
   aimPaused: false,
@@ -108,7 +111,6 @@ const state = {
   lastLiveRefreshAt: 0,
   mapBusy: false,
   actionBusy: false,
-  gatewayLoginBusy: false,
   snapshotBusy: false,
   activityFilter: "all",
   map: null,
@@ -152,11 +154,8 @@ const ids = [
   "stabilityCheckButton",
   "latestCheckLabel",
   "forceReboot",
-  "gatewayButton",
   "gatewayDetailList",
   "gatewayIdentity",
-  "gatewayLoginState",
-  "gatewayPassword",
   "gatewayReachTag",
   "gatewaySections",
   "gatewaySubtitle",
@@ -196,7 +195,6 @@ const ids = [
   "refreshClientsButton",
   "restartCount",
   "restartDetail",
-  "saveGatewayButton",
   "saveMapCenterButton",
   "saveOpenCellIdButton",
   "saveSettingsButton",
@@ -347,8 +345,6 @@ document.addEventListener("DOMContentLoaded", () => {
 function bindControls() {
   els.refreshButton.addEventListener("click", () => refreshAll());
   els.stabilityCheckButton.addEventListener("click", runCheck);
-  els.gatewayButton.addEventListener("click", runGatewayTest);
-  els.saveGatewayButton.addEventListener("click", saveGatewayLogin);
   els.signOutButton.addEventListener("click", signOut);
   els.saveWifiButton.addEventListener("click", saveWifiSettings);
   els.mapRefreshButton.addEventListener("click", () => refreshTowerMap({ includeNearby: true }));
@@ -372,7 +368,6 @@ function bindControls() {
   els.speedTestProfile.addEventListener("change", renderSpeedTestSchedulePreview);
   els.rebootButton.addEventListener("click", requestReboot);
   els.saveRestartScheduleButton.addEventListener("click", saveRestartSchedule);
-  els.gatewayPassword.addEventListener("input", updateControlState);
   els.wifiSsid.addEventListener("input", updateControlState);
   els.openCellIdKey.addEventListener("input", updateControlState);
   els.mapLatitude.addEventListener("input", updateControlState);
@@ -687,7 +682,6 @@ function canReloadForUpdate() {
     state.speedTestBusy ||
     state.timelineDragging ||
     state.mapBusy ||
-    state.gatewayLoginBusy ||
     state.snapshotBusy ||
     (state.activeView === "signal" && state.aimTimer)
   );
@@ -909,6 +903,7 @@ function renderAttention() {
   els.attentionNote.hidden = !item;
   if (item) {
     els.attentionNote.dataset.view = item.view;
+    els.attentionNote.disabled = !item.view;
     setText(els.attentionText, item.text);
     setText(els.attentionAction, item.action);
   }
@@ -919,8 +914,8 @@ function attentionItem() {
   if (reachable === false) {
     return {
       text: "The gateway is not answering on the local network.",
-      action: "Open Settings",
-      view: "settings",
+      action: "Open Stability",
+      view: "stability",
     };
   }
   if (state.status?.internet_online === false) {
@@ -932,9 +927,9 @@ function attentionItem() {
   }
   if (state.config && !state.config.gateway_password_configured) {
     return {
-      text: "Save the gateway login to use reboots, Wi-Fi, and the device list.",
-      action: "Open Settings",
-      view: "settings",
+      text: `Reboots, Wi-Fi, and the device list are off. ${NO_LOGIN_TEXT}`,
+      action: "",
+      view: "",
     };
   }
   return null;
@@ -2522,7 +2517,7 @@ function deviceDetailData() {
 
 function wifiEmptyText() {
   if (!state.config?.gateway_password_configured) {
-    return "Save the gateway login to load Wi-Fi settings.";
+    return NO_LOGIN_TEXT;
   }
   return "No Wi-Fi data returned by the gateway yet.";
 }
@@ -2571,20 +2566,6 @@ function renderControls() {
   renderWifiControls();
   renderRestartSchedule();
 
-  const source = state.config?.gateway_password_source || "none";
-  const configured = Boolean(state.config?.gateway_password_configured);
-  if (state.gatewayLoginBusy) {
-    setTag(els.gatewayLoginState, "Working", "warn");
-  } else if (!configured) {
-    setTag(els.gatewayLoginState, "Login needed", "warn");
-  } else if (source === "saved") {
-    setTag(els.gatewayLoginState, "Saved", "good");
-  } else if (source === "environment") {
-    setTag(els.gatewayLoginState, "Environment", "info");
-  } else {
-    setTag(els.gatewayLoginState, "Configured", "good");
-  }
-
   updateControlState();
 }
 
@@ -2593,7 +2574,7 @@ function watchdogNote(config) {
     return "Automatic reboots are off because WATCHDOG_ENABLED is false.";
   }
   if (!config.gateway_password_configured) {
-    return "Save the gateway login so the gateway can be rebooted when the internet stays down.";
+    return `Automatic reboots are off. ${NO_LOGIN_TEXT}`;
   }
   const wait = formatOutageDuration(config.reboot_cooldown_seconds);
   return (
@@ -2638,7 +2619,7 @@ function renderRestartSchedule() {
   if (next) {
     detail = state.config?.gateway_password_configured
       ? `Times are in ${schedule.timezone.replaceAll("_", " ")}.`
-      : "Save the gateway login, or these restarts will be skipped.";
+      : `These restarts will be skipped. ${NO_LOGIN_TEXT}`;
   }
   setText(els.restartScheduleDetail, detail);
   els.nextRestartNote.hidden = !next;
@@ -2771,7 +2752,7 @@ function writeStoredFlag(key, value) {
 
 function clientsEmptyText() {
   if (!state.config?.gateway_password_configured) {
-    return "Save the gateway login to load connected devices.";
+    return NO_LOGIN_TEXT;
   }
   if (state.clients === null) {
     return "Connected-device data is not available yet.";
@@ -3818,62 +3799,6 @@ async function runCheck() {
   });
 }
 
-async function runGatewayTest() {
-  const password = els.gatewayPassword.value;
-  const configured = Boolean(state.config?.gateway_password_configured);
-  if (!configured && !password) {
-    setActionMessage("Enter the gateway admin password or save a login first.", "error");
-    els.gatewayPassword.focus();
-    return;
-  }
-
-  await runAction("Testing gateway login.", async () => {
-    const result = await api("/api/gateway/test", {
-      method: "POST",
-      body: password ? { gateway_password: password } : {},
-    });
-    await refreshGatewayAndEvents();
-    if (result.authenticated) {
-      return "Gateway is reachable and the login worked.";
-    }
-    if (result.reachable) {
-      return result.message || "Gateway is reachable, but login was not verified.";
-    }
-    return "Gateway local API was not reachable.";
-  });
-}
-
-async function saveGatewayLogin() {
-  const password = els.gatewayPassword.value;
-  if (!password) {
-    setActionMessage("Enter the gateway admin password first.", "error");
-    els.gatewayPassword.focus();
-    return;
-  }
-
-  state.gatewayLoginBusy = true;
-  await runAction("Saving gateway login.", async () => {
-    const result = await api("/api/gateway/login", {
-      method: "POST",
-      body: { gateway_password: password },
-    });
-    if (!result.saved) {
-      throw new Error("The gateway could not be reached, so the login was not saved.");
-    }
-    state.config = {
-      ...(state.config || {}),
-      gateway_password_configured: result.gateway_password_configured,
-      gateway_password_source: result.gateway_password_source,
-      gateway_login_saved: result.gateway_password_source === "saved",
-    };
-    els.gatewayPassword.value = "";
-    await refreshGatewayAndEvents();
-    return "Gateway login saved.";
-  });
-  state.gatewayLoginBusy = false;
-  renderControls();
-}
-
 async function signOut() {
   try {
     await api("/api/auth/logout", { method: "POST" });
@@ -3887,9 +3812,7 @@ async function saveWifiSettings() {
   const radioEnabled = els.wifiRadioToggle.checked;
 
   if (!state.config?.gateway_password_configured) {
-    activateView("settings", { refreshMap: false });
-    setActionMessage("Save the gateway admin password in Settings before changing Wi-Fi settings.", "error");
-    els.gatewayPassword.focus();
+    setActionMessage(NO_LOGIN_TEXT, "error");
     return;
   }
   if (ssid.length < 1 || ssid.length > 32) {
@@ -3975,8 +3898,7 @@ async function saveRestartSchedule() {
     return;
   }
   if (days.length && !state.config?.gateway_password_configured) {
-    setActionMessage("Save the gateway admin password before scheduling restarts.", "error");
-    els.gatewayPassword.focus();
+    setActionMessage(NO_LOGIN_TEXT, "error");
     return;
   }
   await runAction("Saving restart schedule.", async () => {
@@ -4156,10 +4078,8 @@ function updateControlState() {
     state.refreshing ||
     state.actionBusy ||
     state.mapBusy ||
-    state.gatewayLoginBusy ||
     state.snapshotBusy ||
     state.speedTestBusy;
-  const hasPassword = Boolean(els.gatewayPassword.value);
   const configured = Boolean(state.config?.gateway_password_configured);
   const openCellIdConfigured = Boolean(state.config?.map?.opencellid_configured);
 
@@ -4167,8 +4087,6 @@ function updateControlState() {
   els.refreshClientsButton.disabled = busy || !configured;
   els.lookupClientsButton.disabled = busy || !configured;
   els.stabilityCheckButton.disabled = busy;
-  els.gatewayButton.disabled = busy || (!configured && !hasPassword);
-  els.saveGatewayButton.disabled = busy || !hasPassword;
   els.saveWifiButton.disabled = busy || !configured || !els.wifiSsid.value.trim();
   els.saveSettingsButton.disabled = busy;
   els.saveRestartScheduleButton.disabled = busy;
@@ -4179,7 +4097,6 @@ function updateControlState() {
   els.speedTestRetention.disabled = busy;
   els.downloadSnapshotButton.disabled = busy;
   els.rebootButton.disabled = busy || !configured;
-  els.gatewayPassword.disabled = busy;
   els.wifiSsid.disabled = busy || !configured;
   els.wifiRadioToggle.disabled = busy || !configured;
   els.testFrequency.disabled = busy;

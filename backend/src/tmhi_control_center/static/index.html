@@ -66,7 +66,7 @@
             <span class="nav-short" aria-hidden="true">Settings</span>
             <span>
               <strong>Settings</strong>
-              <small>Login and app</small>
+              <small>App and schedules</small>
             </span>
           </button>
         </nav>
@@ -650,49 +650,23 @@
           >
             <div class="view-heading">
               <h2 id="settingsHeading">Settings</h2>
-              <span id="gatewayLoginState" class="tag tag--muted">Checking</span>
             </div>
 
             <div class="settings-grid">
-              <fieldset class="tool-group settings-card settings-card--wide">
-                <legend>Gateway Login</legend>
-                <label class="field">
-                  <span>Admin password</span>
-                  <input
-                    id="gatewayPassword"
-                    type="password"
-                    autocomplete="current-password"
-                    placeholder="Gateway admin password"
-                  />
-                </label>
-                <div class="button-row">
-                  <button id="saveGatewayButton" class="button button--primary" type="button">
-                    Save Login
-                  </button>
-                  <button id="gatewayButton" class="button button--secondary" type="button">
-                    Test
-                  </button>
-                </div>
-              </fieldset>
-
-              <fieldset class="tool-group settings-card">
+              <fieldset class="tool-group">
                 <legend>Appearance</legend>
                 <label class="switch-row theme-switch">
                   <span id="themeModeLabel">Light mode</span>
                   <input id="darkModeToggle" type="checkbox" />
                 </label>
-                <div class="theme-preview" aria-hidden="true">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </div>
               </fieldset>
 
-              <fieldset class="tool-group settings-card">
+              <fieldset class="tool-group">
                 <legend>Dashboard Access</legend>
                 <p class="muted">
-                  Signed in with the gateway admin password. Changing that password
-                  signs every browser out.
+                  You sign in with the gateway admin password, and the app keeps it so
+                  reboots work on their own. If you change it on the gateway, sign out
+                  and sign in with the new one.
                 </p>
                 <div class="button-row">
                   <button id="signOutButton" class="button button--secondary" type="button">
@@ -701,7 +675,7 @@
                 </div>
               </fieldset>
 
-              <fieldset class="tool-group settings-card">
+              <fieldset class="tool-group">
                 <legend>Tower Data</legend>
                 <label class="field">
                   <span>OpenCellID API key</span>
@@ -722,7 +696,21 @@
                 </div>
               </fieldset>
 
-              <fieldset class="tool-group settings-card settings-card--wide speed-schedule-panel">
+              <fieldset class="tool-group">
+                <legend>Support Snapshot</legend>
+                <p class="muted">
+                  A file with the current readings, settings, and recent events for a
+                  support request or to compare later. Passwords, identifiers, and your
+                  location are left out.
+                </p>
+                <div class="button-row">
+                  <button id="downloadSnapshotButton" class="button button--secondary" type="button">
+                    Download Snapshot
+                  </button>
+                </div>
+              </fieldset>
+
+              <fieldset class="tool-group settings-card--wide speed-schedule-panel">
                 <legend>Speed Test History</legend>
                 <div class="speed-settings-grid">
                   <label class="field">
@@ -779,7 +767,7 @@
                 </p>
               </fieldset>
 
-              <fieldset class="tool-group settings-card">
+              <fieldset class="tool-group">
                 <legend>Watchdog</legend>
                 <p id="watchdogNote" class="muted">
                   Reboots the gateway when the internet stays down.
@@ -793,7 +781,7 @@
                 </button>
               </fieldset>
 
-              <fieldset class="tool-group settings-card">
+              <fieldset class="tool-group">
                 <legend>Scheduled Restarts</legend>
                 <div id="restartDays" class="day-picker" role="group" aria-label="Days to restart">
                   <label><input type="checkbox" value="mon" /><span>Mon</span></label>
@@ -820,20 +808,6 @@
                   skipped if the gateway restarted recently or has reached its daily restart
                   limit.
                 </p>
-              </fieldset>
-
-              <fieldset class="tool-group settings-card">
-                <legend>Support Snapshot</legend>
-                <p class="muted">
-                  A file with the current readings, settings, and recent events for a
-                  support request or to compare later. Passwords, identifiers, and your
-                  location are left out.
-                </p>
-                <div class="button-row">
-                  <button id="downloadSnapshotButton" class="button button--secondary" type="button">
-                    Download Snapshot
-                  </button>
-                </div>
               </fieldset>
             </div>
 

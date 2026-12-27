@@ -332,6 +332,11 @@ summary:focus-visible {
   cursor: pointer;
 }
 
+.attention-note:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
 .attention-note[hidden] {
   display: none;
 }
@@ -1924,10 +1929,6 @@ summary:focus-visible {
   background: var(--surface-soft);
 }
 
-.settings-card {
-  min-height: 176px;
-}
-
 .tool-group legend {
   padding: 0 7px;
   color: var(--ink);
@@ -2351,34 +2352,6 @@ th {
 .theme-switch {
   min-height: 42px;
   margin-bottom: 14px;
-}
-
-.theme-preview {
-  min-height: 84px;
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 8px;
-}
-
-.theme-preview span {
-  min-height: 34px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.theme-preview span:first-child {
-  grid-row: span 2;
-  background: var(--magenta-soft);
-}
-
-.theme-preview span:nth-child(2) {
-  background: var(--blue-soft);
-}
-
-.theme-preview span:nth-child(3) {
-  background: var(--teal-soft);
 }
 
 .tag,
