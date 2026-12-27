@@ -225,10 +225,11 @@ router offload/SQM playbook.
 
 `Stability` shows outages, gateway restarts, connection and IPv6 changes on a
 timeline, the latest connectivity probes with a Check Now button, and an
-activity log of sign-ins, settings changes, reboots, and app events.
+activity log of sign-ins, settings changes, reboots, and app events. Events are
+kept for a year.
 
 `Settings` stores gateway login, theme preference, tower data, automatic speed
-tests and retention, and watchdog settings, with the raw gateway API data in a
+tests and retention, watchdog settings, and scheduled restarts, with the raw gateway API data in a
 collapsed section at the bottom.
 
 ## Tower Data

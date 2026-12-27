@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from tmhi_control_center.storage import EventStore
+from tmhi_control_center.storage import EVENT_RETENTION_DAYS, EventStore
 
 
 @pytest.mark.asyncio
@@ -140,3 +140,19 @@ async def test_speed_test_retention_prunes_older_records_immediately(tmp_path) -
     assert history["retention_days"] == 30
     assert history["range_days"] == 30
     assert history["count"] == 1
+
+
+async def test_events_older_than_a_year_are_removed(tmp_path) -> None:
+    store = EventStore(str(tmp_path / "control-center.db"))
+    await store.initialize()
+    now = datetime.now(timezone.utc)
+    await store.record_many(
+        [
+            (now - timedelta(days=EVENT_RETENTION_DAYS + 1), "internet_lost", "too old", {}),
+            (now - timedelta(days=EVENT_RETENTION_DAYS - 1), "internet_lost", "kept", {}),
+        ]
+    )
+
+    await store.record("service_started", "new")
+
+    assert [event["message"] for event in await store.recent()] == ["new", "kept"]

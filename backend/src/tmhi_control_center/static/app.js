@@ -4355,6 +4355,8 @@ async function saveWifiSettings() {
   const changes = {};
   if (ssid !== state.wifi?.ssid) {
     changes.ssid = ssid;
+    // Names the network to rename, so any others keep their own names.
+    changes.current_ssid = state.wifi?.ssid ?? undefined;
   }
   if (radioEnabled !== (state.wifi?.radio_enabled ?? true)) {
     changes.radio_enabled = radioEnabled;

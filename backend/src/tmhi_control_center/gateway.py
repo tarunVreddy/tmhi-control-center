@@ -598,8 +598,14 @@ class UnifiedGatewayClient:
         self,
         *,
         ssid: str | None = None,
+        current_ssid: str | None = None,
         radio_enabled: bool | None = None,
     ) -> dict[str, Any]:
+        """Change the Wi-Fi name, the radios, or both.
+
+        Only entries named current_ssid are renamed, so a guest network keeps its
+        own name. It defaults to the name wifi_config() reports.
+        """
         if ssid is None and radio_enabled is None:
             raise GatewayError("No Wi-Fi changes were requested")
 
@@ -609,9 +615,14 @@ class UnifiedGatewayClient:
 
         changes: dict[str, Any] = {}
         if ssid is not None:
-            ssid_count = _set_wifi_ssid(updated_payload, ssid)
+            if current_ssid is None:
+                current_ssid = _build_wifi_config(payload, source=get_path)["ssid"]
+            ssid_count = _rename_wifi_ssid(updated_payload, current_ssid, ssid)
             if ssid_count == 0:
-                raise GatewayError("No writable SSID fields were found in the gateway config")
+                raise GatewayError(
+                    "The gateway has no Wi-Fi network with the name being changed. "
+                    "Refresh and try again."
+                )
             changes["ssid_fields"] = ssid_count
 
         if radio_enabled is not None:
@@ -1637,19 +1648,20 @@ def _infer_wifi_band(path: tuple[str, ...], value: Any) -> str | None:
     return None
 
 
-def _set_wifi_ssid(value: Any, ssid: str) -> int:
+def _rename_wifi_ssid(value: Any, current: str | None, ssid: str) -> int:
     count = 0
     if isinstance(value, dict):
         for key, child in value.items():
             normalized = _normalize_key(key)
-            if normalized in WIFI_SSID_CANDIDATES and normalized != "bssid":
-                value[key] = ssid
-                count += 1
+            if normalized in WIFI_SSID_CANDIDATES:
+                if _format_scalar(child) == current:
+                    value[key] = ssid
+                    count += 1
             else:
-                count += _set_wifi_ssid(child, ssid)
+                count += _rename_wifi_ssid(child, current, ssid)
     elif isinstance(value, list):
         for child in value:
-            count += _set_wifi_ssid(child, ssid)
+            count += _rename_wifi_ssid(child, current, ssid)
     return count
 
 

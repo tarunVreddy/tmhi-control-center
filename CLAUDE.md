@@ -36,7 +36,7 @@ There is no linter or formatter configured. CLI diagnostics: `PYTHONPATH=backend
 
 **Scheduled restarts** (`restart_schedule.py`): restarts the gateway on chosen weekdays at a wall-clock time in a named time zone. No days means off. Like manual reboots they ignore Dry Run, but they always respect the cooldown and 24h cap. Each time is marked handled in `app_meta` before the reboot is sent, so it is tried at most once, and a time missed by more than 10 minutes is dropped.
 
-**Storage** (`storage.py`): a single SQLite file (`/data/control-center.db`) holds the events, compact telemetry snapshots (14-day retention), speed-test history and connection history. `connection.py` derives connection-change and outage events from those snapshots.
+**Storage** (`storage.py`): a single SQLite file (`/data/control-center.db`) holds the events (1-year retention), compact telemetry snapshots (14-day retention), speed-test history and connection history. `connection.py` derives connection-change and outage events from those snapshots.
 
 **Other modules:** `towers.py` (OpenCellID and the map payload), `insights.py` (Homelab readiness score), `speedtest.py`, and `geolocation.py` (public-IP location).
 
