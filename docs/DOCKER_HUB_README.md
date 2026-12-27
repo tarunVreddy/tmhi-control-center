@@ -4,12 +4,11 @@ Self-hosted dashboard and control app for T-Mobile Home Internet gateways.
 
 TMHI Control Center runs locally in Docker and gives users a cleaner way to view
 gateway status, signal quality, cellular details, connected devices, tower map
-data, Wi-Fi settings, diagnostics, and advanced owner-controlled G4AR lab
-workflows.
+data, Wi-Fi settings, and diagnostics.
 
 It also includes a Homelab control room with a setup score, next-best-action
-guidance, signal and antenna coaching, router offload/SQM planning, redacted
-snapshot export, and a direct Docker recovery workflow for owned G4AR lab hardware.
+guidance, signal and antenna coaching, router offload/SQM planning, and redacted
+snapshot export.
 
 This is an unofficial community project. It is not affiliated with, endorsed by,
 or supported by T-Mobile.
@@ -106,24 +105,18 @@ Username: admin
 - Connectivity probes, event history, and diagnostic sweeps.
 - Reboot safety logic with dry-run mode, grace periods, cooldowns, and daily
   reboot limits.
-- G4AR Unlock / Radio Lab settings for owner-controlled Arcadyan TMO-G4AR units.
-- Read-only G4AR USB-C 2.5GbE probing for USB host mode, 5Gbps negotiation,
-  driver/interface readiness, carrier, link speed, and LAN bridge membership.
-- Owner-only G4AR root research readiness with a large brick warning, verified
-  versus unverified evidence, and read-only backup/recovery gates.
 
 ## Volumes
 
-The app stores settings, event history, and G4AR backup metadata under:
+The app stores settings and event history under:
 
 ```text
 /data
 ```
 
 Keep this volume if you want saved gateway login, map settings, OpenCellID
-configuration, event history, 14-day telemetry history, and firmware-lab backup
-manifests to persist. It also keeps up to two years of bounded speed-test
-history when that feature is enabled.
+configuration, event history, and 14-day telemetry history to persist. It also
+keeps up to two years of bounded speed-test history when that feature is enabled.
 
 ## Common Environment Variables
 
@@ -138,8 +131,6 @@ history when that feature is enabled.
 | `MAP_RADIUS_KM` | `0.8` | Tower lookup radius |
 | `PUBLIC_IP_LOCATION_ENABLED` | `true` | Allows rough public-IP map fallback |
 | `OPENCELLID_API_KEY` | empty | Optional tower lookup key |
-| `ADVANCED_SKIP_STOCK_BACKUP` | `false` | Suppress the G4AR stock-backup setup reminder only |
-| `FIRMWARE_BACKUP_DIR` | `/data/firmware-backups` | G4AR lab backup storage |
 | `SPEEDTEST_CADENCE` | `disabled` | `every_5_minutes`, `every_10_minutes`, `every_15_minutes`, `every_30_minutes`, `hourly`, `daily`, `weekly`, or `monthly` |
 | `SPEEDTEST_PROFILE` | `gentle` | `gentle` (12 MB), `standard` (30 MB), `accurate` (125 MB), `extended` (300 MB), or `maximum` (1 GB) |
 | `SPEEDTEST_RETENTION_DAYS` | `730` | Retain speed-test results for 30 to 730 days |
@@ -149,47 +140,10 @@ history when that feature is enabled.
 The app also creates `/data/control-center.env` and can update settings from the
 web UI.
 
-## G4AR Unlock / Radio Lab
-
-The G4AR lab is for owner-controlled Arcadyan TMO-G4AR gateways only, such as
-secondhand units purchased outside of a carrier lease.
-
-The lab can store:
-
-- LTE anchor / 5G NSA, LTE-only, 5G SA, or scan-only intent.
-- A downloadable stock-API recovery bundle with gateway and Wi-Fi inventory.
-- SHA-256 checksums, a manifest, and recovery notes.
-- Optional recovery-bundle reminder suppression while exploring the UI.
-- Risk acknowledgement and consent-gate state.
-
-No second service or URL is required. Save the gateway IP and admin password,
-enable the owner lab, then create and download the recovery ZIP from `Settings`.
-Bundles are stored in `/data/firmware-backups`.
-
-The bundle is not a raw firmware image. Stock G4AR firmware does not expose
-eMMC, boot, calibration, identity, or NVRAM partitions through its local network
-API, so a separate verified raw partition backup is still required before any
-future firmware-writing research.
-
-Skipping the stock-backup reminder does not unlock flashing. Firmware override
-still requires verified backup, recovery, hashes, and exact consent.
-
-Important limitations:
-
-- This image does not provide firmware downloads.
-- This image does not read or write raw firmware partitions.
-- This image does not currently root the G4AR. No reproducible G4AR root chain,
-  complete restore path, or supported OpenWrt image has been verified.
-- This image does not increase transmit power.
-- Stock gateway firmware may not expose tower locking or LTE/NSA controls.
-- Custom firmware, modem commands, and antenna modifications can brick hardware,
-  void warranty, break service terms, or create RF compliance problems.
-
 ## Security Notes
 
 - Run this dashboard only on a trusted LAN.
 - Do not expose it directly to the public internet.
-- Keep `/data` backed up if using advanced lab features.
 - Store gateway credentials only on systems you control.
 - Speed tests use Cloudflare's public measurement endpoints. Test traffic and
   measurement metadata leave the LAN; the result history is stored locally.

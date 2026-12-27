@@ -24,7 +24,6 @@ def load_main(monkeypatch, tmp_path, *, saved_password: str = "", auth: bool = T
     monkeypatch.setenv("TELEMETRY_COLLECTION_ENABLED", "false")
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "control-center.db"))
     monkeypatch.setenv("WATCHDOG_ENV_PATH", str(env_path))
-    monkeypatch.setenv("FIRMWARE_BACKUP_DIR", str(tmp_path / "firmware-backups"))
     monkeypatch.delenv("GATEWAY_PASSWORD", raising=False)
     monkeypatch.delenv("GATEWAY_PASSWORD_FILE", raising=False)
     if auth:

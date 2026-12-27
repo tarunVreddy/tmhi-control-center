@@ -26,23 +26,23 @@ All notable changes to this new project will be documented here.
 - Added responsive RSRP, SINR, and conditional temperature trend charts with
   1-hour, 6-hour, 24-hour, and 7-day views.
 - Added a Homelab readiness engine and `/api/homelab/snapshot` endpoint for
-  setup scoring, next-best-action guidance, signal coaching, Docker lab
-  instructions, playbook cards, and redacted troubleshooting export.
+  setup scoring, next-best-action guidance, signal coaching, playbook cards,
+  and redacted troubleshooting export.
 - Added a dedicated web Homelab page with setup checklist, signal/antenna coach,
-  router offload/SQM playbook, G4AR Docker workflow, and snapshot download.
+  router offload/SQM playbook, and snapshot download.
 - Added a native Android Lab tab with setup, signal, playbook, and encrypted
   Wi-Fi recovery guidance.
-- Added a direct Docker recovery bundle with stock API inventory, Wi-Fi
-  configuration, recovery notes, SHA-256 checksums, and ZIP download.
-- Added a saved option to skip the G4AR recovery-bundle setup reminder while
-  keeping firmware override locked behind backup, recovery, hash, and consent
-  checks.
-- Added a read-only G4AR USB-C 2.5GbE lab with normalized host, SuperSpeed,
-  Ethernet-device, driver, interface, carrier, link-speed, and bridge checks.
-- Added a gateway-side `GET /g4ar/usb/probe` adapter contract, privacy filtering,
-  backend tests, and a staged USB-C hardware and recovery guide.
 - Added a phone-local Android Wi-Fi recovery vault for gateway-exposed SSIDs and
   unmasked credentials, protected with Android Keystore encryption.
+
+### Removed
+
+- Removed the G4AR Docker Lab: its Settings and Homelab sections, recovery
+  bundles, root research and USB-C probes, flash gate, `/health`, `/modem/*` and
+  `/g4ar/*` endpoints, `ADVANCED_*` and `FIRMWARE_BACKUP_DIR` settings, and
+  guides. Leftover keys in an existing settings file are ignored, and saved
+  bundles under `/data/firmware-backups` are left in place. The G4AR itself
+  stays supported.
 
 ### Changed
 
@@ -60,8 +60,6 @@ All notable changes to this new project will be documented here.
 - Reworked the web dashboard into a denser health view with radio mode,
   temperature availability, uptime, connected-device count, live radio cards,
   and compact mobile navigation.
-- Removed the web local-service URL setup and simplified the G4AR lab into three
-  Docker-only steps.
 - Reworked Android around a five-destination icon navigation bar, moved manual
   diagnostics into Profile, encrypted saved secrets, and removed the obsolete
   Android local-adapter workflow.

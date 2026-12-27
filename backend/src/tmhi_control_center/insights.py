@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+
 def build_homelab_insights(
     *,
     config: dict[str, Any],
@@ -11,9 +12,8 @@ def build_homelab_insights(
     clients: dict[str, Any],
     map_data: dict[str, Any],
     events: list[dict[str, Any]],
-    firmware_backups: dict[str, Any],
 ) -> dict[str, Any]:
-    setup_steps = _setup_steps(config, status, overview, clients, map_data, firmware_backups)
+    setup_steps = _setup_steps(config, status, overview, clients, map_data)
     signal_coach = _signal_coach(overview, map_data)
     homelab_cards = _homelab_cards(config, status, overview, wifi, clients, map_data, events)
     readiness = _readiness(setup_steps, overview, status)
@@ -22,7 +22,6 @@ def build_homelab_insights(
         "setup_steps": setup_steps,
         "signal_coach": signal_coach,
         "homelab_cards": homelab_cards,
-        "docker_lab": _docker_lab_guide(config, firmware_backups),
     }
 
 
@@ -68,7 +67,7 @@ def _readiness_summary(score: int, signal_score: int | None, online: Any) -> str
     if online is False:
         return "Internet probes are failing. Check gateway reachability, then run a manual check before rebooting."
     if signal_score is not None and signal_score < 50:
-        return "Core setup is usable, but signal quality should be tuned before chasing firmware or tower changes."
+        return "Core setup is usable, but signal quality should be tuned before chasing tower changes."
     if score >= 85:
         return "The key setup pieces are in place. Use checks and snapshots to tune placement over time."
     if score >= 65:
@@ -82,25 +81,20 @@ def _setup_steps(
     overview: dict[str, Any],
     clients: dict[str, Any],
     map_data: dict[str, Any],
-    firmware_backups: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    advanced = _dict(config.get("advanced_modem"))
     map_config = _dict(config.get("map"))
     detection = _dict(overview.get("detection"))
     provider = _dict(map_data.get("provider"))
     center = _dict(_dict(map_data.get("map")).get("center"))
     client_count = _int(clients.get("count"), len(clients.get("devices") or []))
-    backup_count = len(firmware_backups.get("backups") or [])
     signal_score = _signal_score(overview)
-    g4ar_enabled = advanced.get("mode") in {"g4ar_unlock_lab", "g4ar_firmware_lab"}
-    skip_stock_backup = bool(advanced.get("skip_stock_backup"))
 
-    steps = [
+    return [
         _step(
             "gateway-login",
             "Gateway login saved",
             bool(config.get("gateway_password_configured")),
-            "Save the admin password once so Wi-Fi, clients, reboot, and backup tools work without retyping it.",
+            "Save the admin password once so Wi-Fi, clients, and reboots work without retyping it.",
             "Open Settings, save the gateway admin password, then press Test.",
             18,
         ),
@@ -156,47 +150,6 @@ def _setup_steps(
             8,
         ),
     ]
-
-    if g4ar_enabled and backup_count == 0 and skip_stock_backup:
-        steps.append(
-            {
-                "id": "g4ar-backup",
-                "title": "Recovery bundle reminder skipped",
-                "status": "skipped",
-                "tone": "warn",
-                "detail": (
-                    "The setup reminder is suppressed, but firmware override stays locked "
-                    "until a separate raw partition backup and recovery path are verified."
-                ),
-                "action": "Create the Docker recovery bundle before changing lab settings.",
-                "weight": 13,
-            }
-        )
-    elif g4ar_enabled:
-        steps.append(
-            _step(
-                "g4ar-backup",
-                "Docker recovery bundle saved",
-                backup_count > 0,
-                "Docker can save stock API inventory, radio data, Wi-Fi settings, and recovery notes.",
-                "Acknowledge the risk, create the bundle, then download its ZIP.",
-                13,
-                warn=backup_count == 0,
-            )
-        )
-    else:
-        steps.append(
-            {
-                "id": "g4ar-lab",
-                "title": "G4AR lab disabled",
-                "status": "optional",
-                "tone": "muted",
-                "detail": "Advanced firmware/radio work is optional and should stay disabled on stock or leased hardware.",
-                "action": "Enable only for owner-controlled G4AR units with a recovery path.",
-                "weight": 6,
-            }
-        )
-    return steps
 
 
 def _step(
@@ -280,7 +233,7 @@ def _signal_coach(overview: dict[str, Any], map_data: dict[str, Any]) -> list[di
         tips.append(
             _tip(
                 "n41 detected",
-                "n41 can be excellent for download. If upload or latency is weak, compare placement and LTE-anchor behavior on owned lab hardware.",
+                "n41 can be excellent for download. If upload or latency is weak, compare gateway placement and antenna direction.",
                 "info",
             )
         )
@@ -365,7 +318,7 @@ def _homelab_cards(
             "tone": "warn" if status.get("dry_run") else "good",
             "summary": "Keep changes reversible: backup configs, export snapshots, and avoid live reboot automation until recovery is proven.",
             "actions": [
-                "Download a snapshot before lab changes.",
+                "Download a snapshot before making changes.",
                 "Keep Dry Run on during first setup.",
                 "Power the gateway and router from a UPS if possible.",
             ],
@@ -380,38 +333,6 @@ def _homelab_cards(
             ],
         },
     ]
-
-
-def _docker_lab_guide(
-    config: dict[str, Any],
-    firmware_backups: dict[str, Any],
-) -> dict[str, Any]:
-    advanced = _dict(config.get("advanced_modem"))
-    backup_count = len(firmware_backups.get("backups") or [])
-    enabled = bool(advanced.get("enabled"))
-    return {
-        "status": "bundle_saved" if backup_count else "ready" if enabled else "setup_needed",
-        "title": "G4AR Docker lab",
-        "summary": (
-            "TMHI Control Center connects directly to the saved gateway IP. No second service "
-            "or URL is needed for the stock API recovery bundle."
-        ),
-        "steps": [
-            "Save the gateway IP and admin password in Settings.",
-            "Enable the owner lab and accept the hardware warning.",
-            "Create the recovery bundle and download the ZIP.",
-        ],
-        "bundle_contains": [
-            "Gateway, firmware, hardware, and radio inventory",
-            "Wi-Fi configuration when exposed by the stock API",
-            "Recovery notes, a manifest, and SHA-256 checksums",
-        ],
-        "safety": [
-            "The bundle is not a raw eMMC or flash image.",
-            "It cannot restore boot, calibration, identity, or NVRAM partitions.",
-            "Do not attempt a flash without a separate verified raw backup and tested recovery path.",
-        ],
-    }
 
 
 def _tip(title: str, detail: str, tone: str) -> dict[str, str]:

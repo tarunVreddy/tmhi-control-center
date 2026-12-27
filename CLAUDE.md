@@ -41,7 +41,7 @@ There is no linter or formatter configured. CLI diagnostics: `PYTHONPATH=backend
 
 **Storage** (`storage.py`): a single SQLite file (`/data/control-center.db`) holds the events, compact telemetry snapshots (14-day retention), speed-test history and connection history. `connection.py` derives connection-change and outage events from those snapshots.
 
-**Other modules:** `towers.py` (OpenCellID and the map payload), `insights.py` (Homelab readiness score), `speedtest.py`, `geolocation.py` (public-IP location), and the G4AR lab modules (`advanced_modem.py`, `firmware_backup.py`, `g4ar_root.py`, `usb_lab.py`). The flash and lock endpoints are intentionally gated or return "not implemented".
+**Other modules:** `towers.py` (OpenCellID and the map payload), `insights.py` (Homelab readiness score), `speedtest.py`, and `geolocation.py` (public-IP location).
 
 ## Frontend
 
@@ -51,7 +51,7 @@ Cache busting is automatic. `main.py` rewrites each `?v=dev` in `index.html` and
 
 ## Tests
 
-The API tests (`test_api.py`) use `load_main(monkeypatch, tmp_path)`. It points `DATABASE_PATH`, `WATCHDOG_ENV_PATH` and `FIRMWARE_BACKUP_DIR` at `tmp_path`, disables the watchdog, telemetry, public-IP lookup, IPv6 check and dashboard sign-in (`test_auth.py` covers sign-in), and re-imports `tmhi_control_center.main`. A test that touches `main` needs this because of the import-time singletons. `asyncio_mode = "auto"` is set, so async tests need no decorator.
+The API tests (`test_api.py`) use `load_main(monkeypatch, tmp_path)`. It points `DATABASE_PATH` and `WATCHDOG_ENV_PATH` at `tmp_path`, disables the watchdog, telemetry, public-IP lookup, IPv6 check and dashboard sign-in (`test_auth.py` covers sign-in), and re-imports `tmhi_control_center.main`. A test that touches `main` needs this because of the import-time singletons. `asyncio_mode = "auto"` is set, so async tests need no decorator.
 
 ## Project rules (from CONTRIBUTING / PR template)
 

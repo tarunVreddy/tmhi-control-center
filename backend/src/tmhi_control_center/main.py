@@ -12,16 +12,11 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
-from .advanced_modem import (
-    G4AR_LAB_MODES,
-    g4ar_firmware_lab_status,
-    validate_flash_consent,
-)
 from .auth import (
     SESSION_COOKIE,
     SESSION_MAX_AGE_SECONDS,
@@ -44,12 +39,6 @@ from .connection import (
 )
 from .connectivity import ConnectivityChecker
 from .credentials import ManagedEnvFile
-from .firmware_backup import (
-    FirmwareBackupError,
-    create_g4ar_firmware_backup,
-    get_g4ar_backup_archive,
-    list_g4ar_firmware_backups,
-)
 from .gateway import (
     GatewayAuthenticationError,
     GatewayError,
@@ -57,14 +46,12 @@ from .gateway import (
     redact_for_sharing,
 )
 from .geolocation import PublicIpLocationError, PublicIpLocator
-from .g4ar_root import assess_g4ar_root_readiness, g4ar_root_research_status
 from .insights import build_homelab_insights
 from .ipv6 import IPV6_EVENT_KINDS, Ipv6Monitor
 from .speedtest import SpeedTestBusyError, SpeedTestError, SpeedTestManager
 from .storage import EventStore, compact_telemetry_snapshot
 from .telemetry import GatewayTelemetryCollector
 from .towers import build_tower_map_payload
-from .usb_lab import UsbProbeError, g4ar_usb_status, probe_g4ar_usb
 from .watchdog import Watchdog
 
 
@@ -313,50 +300,6 @@ class GatewayLoginRequest(BaseModel):
 class SettingsUpdateRequest(BaseModel):
     dry_run: bool | None = None
     tests_per_hour: int | None = Field(default=None, ge=1, le=720)
-
-
-class AdvancedModemSettingsUpdateRequest(BaseModel):
-    mode: Literal[
-        "disabled",
-        "g4ar_unlock_lab",
-        "g4ar_firmware_lab",
-    ] = "disabled"
-    acknowledged: bool = False
-    upload_profile: Literal["balanced", "prefer_upload", "low_latency_upload"] = "balanced"
-    radio_profile: Literal[
-        "auto",
-        "prefer_lte_anchor_nsa",
-        "lte_only_test",
-        "nr_sa",
-        "scan_only",
-    ] = "auto"
-    skip_stock_backup: bool = False
-
-
-class G4ARFirmwareFlashRequest(BaseModel):
-    stock_backup_sha256: str = Field(default="", max_length=64)
-    firmware_sha256: str = Field(default="", max_length=64)
-    consent_phrase: str = Field(default="", max_length=128)
-    backup_verified: bool = False
-    recovery_verified: bool = False
-    understands_brick_risk: bool = False
-
-
-class G4ARFirmwareBackupRequest(BaseModel):
-    reason: str = Field(default="ui_request", max_length=80)
-
-
-class G4ARRootReadinessRequest(BaseModel):
-    owns_hardware: bool = False
-    not_leased_or_financed: bool = False
-    spare_noncritical_unit: bool = False
-    hardware_revision_recorded: bool = False
-    uart_voltage_verified: bool = False
-    read_only_boot_log_captured: bool = False
-    full_backup_verified: bool = False
-    offline_recovery_verified: bool = False
-    accepts_permanent_brick_risk: bool = False
-    consent_phrase: str = Field(default="", max_length=128)
 
 
 class MapSettingsUpdateRequest(BaseModel):
@@ -616,7 +559,6 @@ async def homelab_snapshot(
         include_nearby=include_nearby,
     )
     events_payload = await store.recent(50)
-    firmware_backups = list_g4ar_firmware_backups(settings.firmware_backup_dir)
     insights = build_homelab_insights(
         config=safe_config,
         status=status_payload if isinstance(status_payload, dict) else {},
@@ -625,7 +567,6 @@ async def homelab_snapshot(
         clients=clients if isinstance(clients, dict) else {"count": 0, "devices": []},
         map_data=map_payload,
         events=events_payload,
-        firmware_backups=firmware_backups,
     )
     # The dashboard shows identifiers in full to the signed-in owner; this
     # export is meant to be shared, so it masks them.
@@ -639,7 +580,6 @@ async def homelab_snapshot(
         "clients": clients,
         "map": map_payload,
         "events": events_payload,
-        "firmware_backups": firmware_backups,
         "insights": insights,
     })
 
@@ -956,296 +896,6 @@ async def update_settings(request: SettingsUpdateRequest) -> dict[str, Any]:
         )
 
     return settings.safe_summary()
-
-
-@app.post("/api/advanced-modem/settings")
-async def update_advanced_modem_settings(
-    request: AdvancedModemSettingsUpdateRequest,
-) -> dict[str, Any]:
-    if request.mode != "disabled" and not request.acknowledged:
-        raise HTTPException(
-            status_code=409,
-            detail="Acknowledge the custom firmware and RF compliance warning first",
-        )
-    try:
-        managed_env.set_value("ADVANCED_MODEM_MODE", request.mode)
-        managed_env.set_value("ADVANCED_MODEM_CONTROL_URL", "")
-        managed_env.set_value(
-            "ADVANCED_MODEM_ACKNOWLEDGED",
-            str(request.mode != "disabled" and request.acknowledged).lower(),
-        )
-        managed_env.set_value("ADVANCED_UPLOAD_PROFILE", request.upload_profile)
-        managed_env.set_value("ADVANCED_RADIO_PROFILE", request.radio_profile)
-        managed_env.set_value(
-            "ADVANCED_SKIP_STOCK_BACKUP",
-            str(request.mode != "disabled" and request.skip_stock_backup).lower(),
-        )
-    except OSError as exc:
-        raise HTTPException(
-            status_code=500,
-            detail="Advanced modem settings could not be saved",
-        ) from exc
-
-    settings.advanced_modem_mode = request.mode
-    settings.advanced_modem_control_url = ""
-    settings.advanced_modem_acknowledged = request.mode != "disabled" and request.acknowledged
-    settings.advanced_upload_profile = request.upload_profile
-    settings.advanced_radio_profile = request.radio_profile
-    settings.advanced_skip_stock_backup = (
-        request.mode != "disabled" and request.skip_stock_backup
-    )
-
-    await store.record(
-        "advanced_modem_settings_updated",
-        "Advanced modem lab settings updated",
-        {
-            "mode": settings.advanced_modem_mode,
-            "docker_direct": True,
-            "acknowledged": settings.advanced_modem_acknowledged,
-            "upload_profile": settings.advanced_upload_profile,
-            "radio_profile": settings.advanced_radio_profile,
-            "skip_stock_backup": settings.advanced_skip_stock_backup,
-        },
-    )
-    return settings.safe_summary()
-
-
-@app.get("/health")
-async def health() -> dict[str, Any]:
-    return {
-        "ok": True,
-        "service": "tmhi-control-center",
-        "version": __version__,
-        "mode": "docker_direct",
-        "message": (
-            "TMHI Control Center is running in Docker-only mode. It can create "
-            "stock-API recovery bundles directly; raw firmware, cell lock, and "
-            "radio overrides are not exposed by stock G4AR firmware."
-        ),
-        "capabilities": {
-            "health": True,
-            "stock_recovery_bundle": True,
-            "raw_firmware_backup": False,
-            "radio_profile": False,
-            "cell_scan": False,
-            "cell_lock": False,
-            "usb_hardware_probe": False,
-            "usb_ethernet_bridge": False,
-            "firmware_flash": False,
-            "root_access": False,
-            "tx_power_override": False,
-        },
-    }
-
-
-def _docker_operation_not_implemented(action: str) -> HTTPException:
-    return HTTPException(
-        status_code=501,
-        detail=(
-            f"Docker received the {action} request, but stock G4AR firmware does "
-            "not expose that operation through its local API. This capability "
-            "remains unavailable in the Docker-only workflow."
-        ),
-    )
-
-
-@app.post("/g4ar/firmware/backup")
-async def legacy_g4ar_backup() -> dict[str, Any]:
-    raise HTTPException(
-        status_code=410,
-        detail="Use POST /api/g4ar/firmware/backup for the Docker recovery bundle",
-    )
-
-
-@app.post("/modem/radio/profile")
-async def docker_radio_profile() -> dict[str, Any]:
-    raise _docker_operation_not_implemented("radio profile")
-
-
-@app.post("/modem/cell/scan")
-async def docker_cell_scan() -> dict[str, Any]:
-    raise _docker_operation_not_implemented("cell scan")
-
-
-@app.post("/modem/lock")
-async def docker_modem_lock() -> dict[str, Any]:
-    raise _docker_operation_not_implemented("tower lock")
-
-
-@app.get("/g4ar/usb/probe")
-async def docker_g4ar_usb_probe() -> dict[str, Any]:
-    raise _docker_operation_not_implemented("G4AR USB-C hardware probe")
-
-
-@app.get("/api/g4ar/usb/status")
-async def g4ar_usb_lab_status() -> dict[str, Any]:
-    return g4ar_usb_status(settings)
-
-
-@app.post("/api/g4ar/usb/probe")
-async def g4ar_usb_lab_probe() -> dict[str, Any]:
-    if settings.advanced_modem_mode not in G4AR_LAB_MODES:
-        raise HTTPException(
-            status_code=409,
-            detail="Select G4AR unlock / radio lab mode before probing the USB-C port",
-        )
-    if not settings.advanced_modem_acknowledged:
-        raise HTTPException(
-            status_code=409,
-            detail="Acknowledge the owned-hardware research warning before probing",
-        )
-
-    try:
-        result = await probe_g4ar_usb(settings)
-    except UsbProbeError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-    probe = result.get("probe") or {}
-    await store.record(
-        "g4ar_usb_probe_completed",
-        "G4AR USB-C hardware probe completed",
-        {
-            "status": result.get("status"),
-            "hardware_adapter_ready": result.get("hardware_adapter_ready"),
-            "device_count": len(probe.get("devices") or []),
-            "ready_for_isolated_test": probe.get("ready_for_isolated_test"),
-            "ready_for_lan_bridge": probe.get("ready_for_lan_bridge"),
-        },
-    )
-    return result
-
-
-@app.get("/api/g4ar/firmware/status")
-async def g4ar_firmware_status() -> dict[str, Any]:
-    return g4ar_firmware_lab_status(settings)
-
-
-@app.get("/api/g4ar/root/status")
-async def g4ar_root_status() -> dict[str, Any]:
-    return g4ar_root_research_status()
-
-
-@app.post("/api/g4ar/root/assess")
-async def g4ar_root_assess(request: G4ARRootReadinessRequest) -> dict[str, Any]:
-    request_payload = (
-        request.model_dump() if hasattr(request, "model_dump") else request.dict()
-    )
-    result = assess_g4ar_root_readiness(
-        request_payload,
-        lab_mode_active=settings.advanced_modem_mode in G4AR_LAB_MODES,
-        lab_acknowledged=settings.advanced_modem_acknowledged,
-    )
-    await store.record(
-        "g4ar_root_readiness_assessed",
-        "G4AR owner root-research readiness assessed",
-        {
-            "ready_for_read_only_research": result["ready_for_read_only_research"],
-            "root_execution_enabled": False,
-            "missing_count": len(result["missing"]),
-        },
-    )
-    return result
-
-
-@app.get("/api/g4ar/firmware/backups")
-async def g4ar_firmware_backups() -> dict[str, Any]:
-    return list_g4ar_firmware_backups(settings.firmware_backup_dir)
-
-
-@app.get("/api/g4ar/firmware/backups/{backup_id}/download")
-async def g4ar_firmware_backup_download(backup_id: str) -> FileResponse:
-    try:
-        archive_path = get_g4ar_backup_archive(
-            settings.firmware_backup_dir,
-            backup_id,
-        )
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return FileResponse(
-        archive_path,
-        media_type="application/zip",
-        filename=f"{backup_id}-recovery-bundle.zip",
-    )
-
-
-@app.post("/api/g4ar/firmware/backup")
-async def g4ar_firmware_backup(request: G4ARFirmwareBackupRequest) -> dict[str, Any]:
-    if settings.advanced_modem_mode not in G4AR_LAB_MODES:
-        raise HTTPException(
-            status_code=409,
-            detail="Select G4AR unlock / radio lab mode before creating a stock backup",
-        )
-    if not settings.advanced_modem_acknowledged:
-        raise HTTPException(
-            status_code=409,
-            detail="Acknowledge the custom firmware and RF compliance warning first",
-        )
-    if not settings.gateway_password:
-        raise HTTPException(
-            status_code=409,
-            detail="Save the gateway admin password before creating a recovery bundle",
-        )
-
-    try:
-        manifest = await create_g4ar_firmware_backup(
-            settings,
-            gateway,
-            reason=request.reason,
-        )
-    except FirmwareBackupError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except OSError as exc:
-        raise HTTPException(status_code=500, detail=f"Backup could not be saved: {exc}") from exc
-
-    await store.record(
-        "g4ar_recovery_bundle_created",
-        "G4AR Docker recovery bundle saved",
-        {
-            "backup_id": manifest.get("id"),
-            "artifact_count": manifest.get("artifact_count"),
-            "firmware_version": manifest.get("firmware_version"),
-        },
-    )
-    return manifest
-
-
-@app.post("/api/g4ar/firmware/flash")
-async def g4ar_firmware_flash_gate(request: G4ARFirmwareFlashRequest) -> dict[str, Any]:
-    if settings.advanced_modem_mode not in G4AR_LAB_MODES:
-        raise HTTPException(
-            status_code=409,
-            detail="Select G4AR unlock / radio lab mode before preparing a flash operation",
-        )
-    if not settings.advanced_modem_acknowledged:
-        raise HTTPException(
-            status_code=409,
-            detail="Acknowledge the custom firmware and RF compliance warning first",
-        )
-    request_payload = (
-        request.model_dump() if hasattr(request, "model_dump") else request.dict()
-    )
-    missing = validate_flash_consent(request_payload)
-    if missing:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Flash gate is locked. Missing: {', '.join(missing)}",
-        )
-
-    await store.record(
-        "g4ar_flash_gate_validated",
-        "G4AR firmware override consent gate validated",
-        {
-            "stock_backup_sha256": request.stock_backup_sha256,
-            "firmware_sha256": request.firmware_sha256,
-        },
-    )
-    raise HTTPException(
-        status_code=501,
-        detail=(
-            "Flash consent validated, but firmware writing is not implemented until "
-            "a reproducible G4AR write and exact-device recovery method is verified"
-        ),
-    )
 
 
 @app.post("/api/map/settings")
