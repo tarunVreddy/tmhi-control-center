@@ -105,15 +105,14 @@ another service already uses that port.
 ## First-Time Setup
 
 1. Open `http://localhost:8095/` and sign in with the gateway admin password.
-   The app checks it against the gateway, so this works before anything is
-   saved; see [Dashboard Sign-In](#dashboard-sign-in).
-2. Go to `Settings`.
-3. Save the gateway admin password.
-4. Click `Test` to confirm the app can reach the gateway.
-5. Go to `Dashboard` and click `Refresh`.
-6. Optional: add an OpenCellID API key under `Tower Data` for nearby tower
+   The app checks it against the gateway and saves it; see
+   [Dashboard Sign-In](#dashboard-sign-in).
+2. In `Settings`, click `Test` to confirm the app can reach the gateway. With
+   sign-in turned off, enter the password there and click `Save Login` first.
+3. Go to `Dashboard` and click `Refresh`.
+4. Optional: add an OpenCellID API key under `Tower Data` for nearby tower
    lookups.
-7. Optional: open `Map Center` on the `Signal` page and save a location so tower
+5. Optional: open `Map Center` on the `Signal` page and save a location so tower
    searches start near the gateway.
 
 Most T-Mobile Home Internet gateways use:
@@ -131,8 +130,11 @@ since anyone who can reach them can reboot the gateway or change Wi-Fi settings.
 
 - The password is checked against the saved one, or against the gateway itself
   when none is saved or it was changed on the gateway.
-- A sign-in lasts 30 days and renews while the app is in use. Changing or
-  forgetting the gateway password signs every browser out.
+- A sign-in lasts 30 days and renews while the app is in use. Changing
+  the gateway password signs every browser out.
+- Signing in saves the password in the settings file in the app's data volume, so
+  reboots keep working after a restart. It is stored as plain text that only the
+  app's user can read, so protect backups of that volume.
 - Failed attempts are rate limited per client, and checks that reach the
   gateway are capped overall so guessing cannot trip the gateway's lockout.
 - The app serves plain HTTP. Put it behind a TLS reverse proxy before exposing

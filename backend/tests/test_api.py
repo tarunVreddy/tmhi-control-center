@@ -742,7 +742,7 @@ def test_gateway_login_saves_authenticated_password(monkeypatch, tmp_path) -> No
     with TestClient(main.app) as client:
         response = client.post(
             "/api/gateway/login",
-            json={"gateway_password": "entered-password", "remember": True},
+            json={"gateway_password": "entered-password"},
         )
         config = client.get("/api/config")
 
@@ -763,22 +763,6 @@ def test_gateway_login_saves_authenticated_password(monkeypatch, tmp_path) -> No
     assert main.gateway._password == "entered-password"
     assert config.json()["gateway_password_configured"] is True
     assert config.json()["gateway_password_source"] == "saved"
-
-
-def test_gateway_login_clear_removes_saved_password(monkeypatch, tmp_path) -> None:
-    env_path = tmp_path / "control-center.env"
-    env_path.write_text("GATEWAY_PASSWORD=saved-password\n", encoding="utf-8")
-    main = load_main(monkeypatch, tmp_path)
-
-    with TestClient(main.app) as client:
-        response = client.delete("/api/gateway/login")
-
-    assert response.status_code == 200
-    assert response.json()["gateway_password_configured"] is False
-    assert response.json()["gateway_password_source"] == "none"
-    assert "GATEWAY_PASSWORD=\n" in env_path.read_text(encoding="utf-8")
-    assert main.settings.gateway_password == ""
-    assert main.gateway._password == ""
 
 
 def test_settings_update_saves_frequency(monkeypatch, tmp_path) -> None:

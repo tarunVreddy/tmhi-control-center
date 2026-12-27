@@ -306,7 +306,6 @@ class GatewayTestRequest(BaseModel):
 
 class GatewayLoginRequest(BaseModel):
     gateway_password: str = Field(..., min_length=1, max_length=512, repr=False)
-    remember: bool = True
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -464,12 +463,8 @@ async def auth_login(body: DashboardLoginRequest, request: Request) -> JSONRespo
                 {"client": client},
             )
             raise HTTPException(status_code=401, detail="Incorrect password")
-        # Replace a stale password where it was kept. With none configured, it
-        # stays in memory so signing in does not undo a deliberate Forget.
-        await _apply_gateway_password(
-            body.password,
-            remember=settings.gateway_password_source == "saved",
-        )
+        # Saved so reboots keep working after a restart with nobody signed in.
+        await _save_gateway_password(body.password)
 
     login_throttle.clear(client)
     await store.record("dashboard_login", "Dashboard signed in", {"client": client})
@@ -1072,17 +1067,14 @@ async def gateway_login(
     finally:
         await test_gateway.close()
 
-    password_source = await _apply_gateway_password(
-        request.gateway_password,
-        remember=request.remember,
-    )
+    await _save_gateway_password(request.gateway_password)
     response = JSONResponse(
         {
             "reachable": True,
             "authenticated": True,
-            "saved": request.remember,
+            "saved": True,
             "gateway_password_configured": True,
-            "gateway_password_source": password_source,
+            "gateway_password_source": settings.gateway_password_source,
         }
     )
     # A new password invalidates every session, including this one.
@@ -1090,64 +1082,23 @@ async def gateway_login(
     return response
 
 
-async def _apply_gateway_password(password: str, *, remember: bool) -> str:
-    if remember:
-        try:
-            managed_env.set_value("GATEWAY_PASSWORD", password)
-        except OSError as exc:
-            raise HTTPException(
-                status_code=500,
-                detail="Gateway login worked, but the password could not be saved",
-            ) from exc
-        password_source = "saved"
-    else:
-        password_source = "runtime"
-
-    settings.gateway_password = password
-    settings.gateway_password_source = password_source
-    gateway.set_password(password)
-    await store.record(
-        "gateway_login_saved" if remember else "gateway_login_authenticated",
-        (
-            "Gateway login saved from dashboard"
-            if remember
-            else "Gateway login authenticated from dashboard"
-        ),
-        {"username": settings.gateway_username, "remember": remember},
-    )
-    return password_source
-
-
-@app.delete("/api/gateway/login")
-async def gateway_login_clear() -> dict[str, Any]:
+async def _save_gateway_password(password: str) -> None:
     try:
-        saved_removed = managed_env.clear_value("GATEWAY_PASSWORD")
+        managed_env.set_value("GATEWAY_PASSWORD", password)
     except OSError as exc:
         raise HTTPException(
             status_code=500,
-            detail="Saved gateway login could not be cleared",
+            detail="Gateway login worked, but the password could not be saved",
         ) from exc
-    environment_password_active = settings.gateway_password_source == "environment"
 
-    if not environment_password_active:
-        settings.gateway_password = ""
-        settings.gateway_password_source = "none"
-        gateway.set_password("")
-
+    settings.gateway_password = password
+    settings.gateway_password_source = "saved"
+    gateway.set_password(password)
     await store.record(
-        "gateway_login_cleared",
-        "Saved gateway login cleared from dashboard",
-        {
-            "saved_removed": saved_removed,
-            "environment_password_active": environment_password_active,
-        },
+        "gateway_login_saved",
+        "Gateway login saved from dashboard",
+        {"username": settings.gateway_username},
     )
-    return {
-        "cleared": saved_removed or not environment_password_active,
-        "saved_removed": saved_removed,
-        "gateway_password_configured": bool(settings.gateway_password),
-        "gateway_password_source": settings.gateway_password_source,
-    }
 
 
 @app.post("/api/reboot")
