@@ -41,6 +41,8 @@ All notable changes to this new project will be documented here.
 - Signing in now always saves the gateway password, so reboots keep working after
   a restart.
 
+- The theme can be set to System, Light, or Dark. System follows the device.
+
 ### Removed
 
 - Removed the Gateway Login section from Settings, with `/api/gateway/login` and

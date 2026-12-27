@@ -655,10 +655,11 @@
             <div class="settings-grid">
               <fieldset class="tool-group">
                 <legend>Appearance</legend>
-                <label class="switch-row theme-switch">
-                  <span id="themeModeLabel">Light mode</span>
-                  <input id="darkModeToggle" type="checkbox" />
-                </label>
+                <div id="themePicker" class="day-picker theme-picker" role="radiogroup" aria-label="Theme">
+                  <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+                  <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+                  <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+                </div>
               </fieldset>
 
               <fieldset class="tool-group">

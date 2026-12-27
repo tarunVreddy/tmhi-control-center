@@ -1983,6 +1983,11 @@ summary:focus-visible {
   margin-bottom: 12px;
 }
 
+.theme-picker {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+
 .day-picker label {
   position: relative;
 }
@@ -2347,11 +2352,6 @@ th {
 
 .gateway-data-list {
   padding: 0 12px 10px;
-}
-
-.theme-switch {
-  min-height: 42px;
-  margin-bottom: 14px;
 }
 
 .tag,
