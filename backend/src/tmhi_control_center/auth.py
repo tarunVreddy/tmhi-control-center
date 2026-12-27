@@ -25,7 +25,7 @@ class SessionSigner:
     """Signs session cookies with a key that also covers the gateway password.
 
     A cookie is only valid while the password it was issued under is still the
-    one configured, so changing or forgetting the password signs every browser
+    one configured, so changing the password signs every browser
     out without keeping any session list.
     """
 

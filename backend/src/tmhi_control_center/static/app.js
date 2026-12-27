@@ -152,7 +152,6 @@ const ids = [
   "stabilityCheckButton",
   "latestCheckLabel",
   "forceReboot",
-  "forgetGatewayButton",
   "gatewayButton",
   "gatewayDetailList",
   "gatewayIdentity",
@@ -197,7 +196,6 @@ const ids = [
   "refreshClientsButton",
   "restartCount",
   "restartDetail",
-  "rememberPassword",
   "saveGatewayButton",
   "saveMapCenterButton",
   "saveOpenCellIdButton",
@@ -351,7 +349,6 @@ function bindControls() {
   els.stabilityCheckButton.addEventListener("click", runCheck);
   els.gatewayButton.addEventListener("click", runGatewayTest);
   els.saveGatewayButton.addEventListener("click", saveGatewayLogin);
-  els.forgetGatewayButton.addEventListener("click", clearGatewayLogin);
   els.signOutButton.addEventListener("click", signOut);
   els.saveWifiButton.addEventListener("click", saveWifiSettings);
   els.mapRefreshButton.addEventListener("click", () => refreshTowerMap({ includeNearby: true }));
@@ -2584,8 +2581,6 @@ function renderControls() {
     setTag(els.gatewayLoginState, "Saved", "good");
   } else if (source === "environment") {
     setTag(els.gatewayLoginState, "Environment", "info");
-  } else if (source === "runtime") {
-    setTag(els.gatewayLoginState, "Session", "info");
   } else {
     setTag(els.gatewayLoginState, "Configured", "good");
   }
@@ -3860,11 +3855,11 @@ async function saveGatewayLogin() {
   await runAction("Saving gateway login.", async () => {
     const result = await api("/api/gateway/login", {
       method: "POST",
-      body: {
-        gateway_password: password,
-        remember: els.rememberPassword.checked,
-      },
+      body: { gateway_password: password },
     });
+    if (!result.saved) {
+      throw new Error("The gateway could not be reached, so the login was not saved.");
+    }
     state.config = {
       ...(state.config || {}),
       gateway_password_configured: result.gateway_password_configured,
@@ -3873,33 +3868,7 @@ async function saveGatewayLogin() {
     };
     els.gatewayPassword.value = "";
     await refreshGatewayAndEvents();
-    return result.saved ? "Gateway login saved." : "Gateway login active for this session.";
-  });
-  state.gatewayLoginBusy = false;
-  renderControls();
-}
-
-async function clearGatewayLogin() {
-  if (!window.confirm("Forget the saved gateway login? This also signs every browser out of the dashboard.")) {
-    return;
-  }
-
-  state.gatewayLoginBusy = true;
-  await runAction("Clearing gateway login.", async () => {
-    const result = await api("/api/gateway/login", { method: "DELETE" });
-    state.config = {
-      ...(state.config || {}),
-      gateway_password_configured: result.gateway_password_configured,
-      gateway_password_source: result.gateway_password_source,
-      gateway_login_saved: false,
-    };
-    els.gatewayPassword.value = "";
-    if (!result.gateway_password_configured) {
-      window.location.reload();
-    }
-    return result.gateway_password_source === "environment"
-      ? "Saved login cleared. Environment password remains active."
-      : "Gateway login cleared.";
+    return "Gateway login saved.";
   });
   state.gatewayLoginBusy = false;
   renderControls();
@@ -4200,7 +4169,6 @@ function updateControlState() {
   els.stabilityCheckButton.disabled = busy;
   els.gatewayButton.disabled = busy || (!configured && !hasPassword);
   els.saveGatewayButton.disabled = busy || !hasPassword;
-  els.forgetGatewayButton.disabled = busy || !configured;
   els.saveWifiButton.disabled = busy || !configured || !els.wifiSsid.value.trim();
   els.saveSettingsButton.disabled = busy;
   els.saveRestartScheduleButton.disabled = busy;
@@ -4212,7 +4180,6 @@ function updateControlState() {
   els.downloadSnapshotButton.disabled = busy;
   els.rebootButton.disabled = busy || !configured;
   els.gatewayPassword.disabled = busy;
-  els.rememberPassword.disabled = busy;
   els.wifiSsid.disabled = busy || !configured;
   els.wifiRadioToggle.disabled = busy || !configured;
   els.testFrequency.disabled = busy;

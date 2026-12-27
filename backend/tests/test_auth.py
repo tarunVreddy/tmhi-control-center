@@ -181,12 +181,23 @@ def test_first_sign_in_is_checked_by_the_gateway(monkeypatch, tmp_path) -> None:
     assert right.status_code == 200
     assert attempts == ["guess", GATEWAY_PASSWORD]
     assert config.status_code == 200
-    # Kept in memory only: signing in must not undo a deliberate Forget.
-    assert main.settings.gateway_password == GATEWAY_PASSWORD
-    assert main.settings.gateway_password_source == "runtime"
-    assert GATEWAY_PASSWORD not in (tmp_path / "control-center.env").read_text(
-        encoding="utf-8"
-    )
+
+    # Saved, so a restart can still reboot the gateway with nobody signed in.
+    restarted = load_main(monkeypatch, tmp_path)
+    assert restarted.settings.gateway_password == GATEWAY_PASSWORD
+    assert restarted.settings.gateway_password_source == "saved"
+    assert restarted.gateway._password == GATEWAY_PASSWORD
+
+
+def test_rejected_password_does_not_replace_the_saved_one(monkeypatch, tmp_path) -> None:
+    main = load_main(monkeypatch, tmp_path, saved_password=GATEWAY_PASSWORD)
+    fake_gateway(monkeypatch, main, accepts=GATEWAY_PASSWORD)
+
+    with TestClient(main.app) as client:
+        response = client.post("/api/auth/login", json={"password": "guess"})
+
+    assert response.status_code == 401
+    assert load_main(monkeypatch, tmp_path).settings.gateway_password == GATEWAY_PASSWORD
 
 
 def test_unreachable_gateway_is_reported_when_nothing_is_saved(monkeypatch, tmp_path) -> None:
@@ -233,24 +244,12 @@ def test_saving_a_new_password_keeps_the_saver_signed_in(monkeypatch, tmp_path) 
         client.post("/api/auth/login", json={"password": "old-password"})
         saved = client.post(
             "/api/gateway/login",
-            json={"gateway_password": "new-password", "remember": True},
+            json={"gateway_password": "new-password"},
         )
         status = client.get("/api/status")
 
     assert saved.status_code == 200
     assert status.status_code == 200
-
-
-def test_forgetting_the_password_signs_everyone_out(monkeypatch, tmp_path) -> None:
-    main = load_main(monkeypatch, tmp_path, saved_password=GATEWAY_PASSWORD)
-
-    with TestClient(main.app) as client:
-        client.post("/api/auth/login", json={"password": GATEWAY_PASSWORD})
-        forget = client.delete("/api/gateway/login")
-        status = client.get("/api/status")
-
-    assert forget.status_code == 200
-    assert status.status_code == 401
 
 
 def test_sign_out_clears_the_cookie(monkeypatch, tmp_path) -> None:

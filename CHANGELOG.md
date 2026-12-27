@@ -38,8 +38,13 @@ All notable changes to this new project will be documented here.
   speed tests moved to `Stability`, and the top tiles, connection details, and
   device details no longer repeat each other.
 
+- Signing in now always saves the gateway password, so reboots keep working after
+  a restart.
+
 ### Removed
 
+- Removed the Forget button, the `Remember login` checkbox, and
+  `DELETE /api/gateway/login`.
 - Removed Dry Run. The watchdog now reboots the gateway for real when the
   internet stays down and a gateway login is saved. A leftover `DRY_RUN` setting
   is ignored; set `WATCHDOG_ENABLED=false` to turn automatic reboots off.
