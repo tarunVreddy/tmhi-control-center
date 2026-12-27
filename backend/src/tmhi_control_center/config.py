@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 from .credentials import DEFAULT_MANAGED_ENV_PATH, ManagedEnvFile
 
@@ -16,6 +18,19 @@ DEFAULT_PROBE_URLS = (
     "https://www.cloudflare.com/cdn-cgi/trace",
     "http://www.msftconnecttest.com/connecttest.txt",
 )
+
+# Indexed by datetime.weekday().
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+CLOCK_TIME_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+def is_timezone(name: str) -> bool:
+    """Whether name is an IANA time zone such as America/Chicago."""
+    try:
+        ZoneInfo(name)
+    except (KeyError, ValueError, OSError):
+        return False
+    return True
 
 
 def _read_process_secret(name: str, default: str = "") -> str:
@@ -106,6 +121,11 @@ class Settings:
     post_reboot_grace_seconds: int = 480
     reboot_cooldown_seconds: int = 1800
     max_reboots_per_24h: int = 3
+
+    # No days means no scheduled restarts.
+    restart_schedule_days: tuple[str, ...] = ()
+    restart_schedule_time: str = "04:00"
+    restart_schedule_timezone: str = "UTC"
 
     probe_urls: tuple[str, ...] = DEFAULT_PROBE_URLS
     probe_timeout_seconds: float = 5.0
@@ -238,6 +258,15 @@ class Settings:
                 60,
                 30,
             ),
+            restart_schedule_days=tuple(
+                day.strip().lower()
+                for day in _env(managed_values, "RESTART_SCHEDULE_DAYS").split(",")
+                if day.strip()
+            ),
+            restart_schedule_time=_env(managed_values, "RESTART_SCHEDULE_TIME", "04:00"),
+            restart_schedule_timezone=_env(
+                managed_values, "RESTART_SCHEDULE_TIMEZONE", "UTC"
+            ),
             watchdog_enabled=_bool(managed_values, "WATCHDOG_ENABLED", True),
             dry_run=_bool(managed_values, "DRY_RUN", True),
             check_interval_seconds=_int(
@@ -360,6 +389,16 @@ class Settings:
             raise ValueError(
                 "TELEMETRY_SAMPLE_INTERVAL_SECONDS must be 3600 or less"
             )
+        if not set(self.restart_schedule_days) <= set(WEEKDAYS):
+            raise ValueError(
+                f"RESTART_SCHEDULE_DAYS must be a comma-separated list of {', '.join(WEEKDAYS)}"
+            )
+        if not re.match(CLOCK_TIME_PATTERN, self.restart_schedule_time):
+            raise ValueError("RESTART_SCHEDULE_TIME must be a 24-hour time such as 04:00")
+        if not is_timezone(self.restart_schedule_timezone):
+            raise ValueError(
+                "RESTART_SCHEDULE_TIMEZONE must be a time zone name such as America/Chicago"
+            )
         if not self.probe_urls:
             raise ValueError("At least one PROBE_URL is required")
         if self.minimum_successful_probes > len(self.probe_urls):
@@ -397,6 +436,11 @@ class Settings:
             "telemetry_history": {
                 "enabled": self.telemetry_collection_enabled,
                 "sample_interval_seconds": self.telemetry_sample_interval_seconds,
+            },
+            "restart_schedule": {
+                "days": list(self.restart_schedule_days),
+                "time": self.restart_schedule_time,
+                "timezone": self.restart_schedule_timezone,
             },
             "watchdog_enabled": self.watchdog_enabled,
             "dry_run": self.dry_run,

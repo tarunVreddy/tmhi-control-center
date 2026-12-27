@@ -211,6 +211,12 @@ const ids = [
   "radioModeDetail",
   "radioModeMetric",
   "rebootButton",
+  "restartDays",
+  "restartNextRun",
+  "restartScheduleDetail",
+  "restartTime",
+  "saveRestartScheduleButton",
+  "nextRestartNote",
   "rebootMetric",
   "refreshButton",
   "refreshClientsButton",
@@ -398,6 +404,7 @@ function bindControls() {
   els.speedTestCadence.addEventListener("change", renderSpeedTestSchedulePreview);
   els.speedTestProfile.addEventListener("change", renderSpeedTestSchedulePreview);
   els.rebootButton.addEventListener("click", requestReboot);
+  els.saveRestartScheduleButton.addEventListener("click", saveRestartSchedule);
   els.gatewayPassword.addEventListener("input", updateControlState);
   els.wifiSsid.addEventListener("input", updateControlState);
   els.openCellIdKey.addEventListener("input", updateControlState);
@@ -554,6 +561,7 @@ async function refreshAll({ quiet = false } = {}) {
       ["mapData", "Map", "/api/gateway/map?include_nearby=false"],
       ["events", "Events", `/api/events?limit=${ACTIVITY_LIMIT}`],
       ["telemetryHistory", "History", `/api/gateway/telemetry/history?hours=${state.telemetryHours}`],
+      ["restartSchedule", "Restart schedule", "/api/restart-schedule"],
       ["speedTestStatus", "Speed schedule", "/api/speedtest/status"],
       ["speedTestHistory", "Speed history", `/api/speedtest/history?days=${state.speedTestDays}`],
       ["connectionHistory", "Connection history", `/api/connection/history?days=${state.connectionDays}`],
@@ -604,12 +612,22 @@ async function refreshLiveData() {
 
   state.liveRefreshing = true;
   try {
-    const [statusResult, overviewResult, historyResult, connectionResult] = await Promise.allSettled([
+    const [
+      statusResult,
+      overviewResult,
+      historyResult,
+      connectionResult,
+      restartResult,
+    ] = await Promise.allSettled([
       api("/api/status"),
       api("/api/gateway/overview"),
       api(`/api/gateway/telemetry/history?hours=${state.telemetryHours}`),
       api(`/api/connection/history?days=${state.connectionDays}`),
+      api("/api/restart-schedule"),
     ]);
+    if (restartResult.status === "fulfilled") {
+      state.restartSchedule = restartResult.value;
+    }
     if (statusResult.status === "fulfilled") {
       state.status = statusResult.value;
     }
@@ -630,6 +648,7 @@ async function refreshLiveData() {
     renderTelemetryTrends();
     renderConnectionStability();
     renderDetails();
+    renderRestartSchedule();
     setText(els.lastRefresh, `Live ${formatTime(new Date())}`);
   } finally {
     state.lastLiveRefreshAt = Date.now();
@@ -2958,6 +2977,7 @@ function renderControls() {
     els.testFrequency.value = String(state.config.tests_per_hour || 180);
   }
   renderWifiControls();
+  renderRestartSchedule();
 
   const source = state.config?.gateway_password_source || "none";
   const configured = Boolean(state.config?.gateway_password_configured);
@@ -2976,6 +2996,49 @@ function renderControls() {
   }
 
   updateControlState();
+}
+
+function restartDayInputs() {
+  return [...els.restartDays.querySelectorAll("input")];
+}
+
+function renderRestartSchedule() {
+  const schedule = state.restartSchedule;
+  if (!schedule) {
+    return;
+  }
+  // Fill the form only when the saved schedule changes, so a refresh does not
+  // undo days that are picked but not saved yet.
+  const saved = JSON.stringify([schedule.days, schedule.time]);
+  if (state.restartFormSaved !== saved) {
+    state.restartFormSaved = saved;
+    for (const input of restartDayInputs()) {
+      input.checked = schedule.days.includes(input.value);
+    }
+    els.restartTime.value = schedule.time;
+  }
+
+  const next = schedule.next_restart_at;
+  const when = next
+    ? new Intl.DateTimeFormat(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: schedule.timezone,
+      }).format(new Date(next))
+    : "";
+  setText(els.restartNextRun, next ? `Next restart: ${when}` : "Scheduled restarts are off");
+  let detail = "Choose at least one day to turn them on.";
+  if (next) {
+    detail = state.config?.gateway_password_configured
+      ? `Times are in ${schedule.timezone.replaceAll("_", " ")}.`
+      : "Save the gateway login, or these restarts will be skipped.";
+  }
+  setText(els.restartScheduleDetail, detail);
+  els.nextRestartNote.hidden = !next;
+  setText(els.nextRestartNote, next ? `Next scheduled restart: ${when}` : "");
 }
 
 function renderWifiControls() {
@@ -4072,7 +4135,7 @@ function eventCategory(kind) {
   if (/^(dashboard_login|gateway_login)/.test(kind)) {
     return "access";
   }
-  if (/^reboot_|settings_updated$/.test(kind)) {
+  if (/^reboot_|^scheduled_restart_|settings_updated$/.test(kind)) {
     return "changes";
   }
   if (/^(internet_|ipv6_|gateway_unreachable|gateway_restarted|connection_changed|registration_changed|firmware_changed)/.test(kind)) {
@@ -4360,6 +4423,35 @@ async function saveSettings() {
   });
 }
 
+async function saveRestartSchedule() {
+  const days = restartDayInputs()
+    .filter((input) => input.checked)
+    .map((input) => input.value);
+  if (!els.restartTime.value) {
+    setActionMessage("Choose a restart time.", "error");
+    els.restartTime.focus();
+    return;
+  }
+  if (days.length && !state.config?.gateway_password_configured) {
+    setActionMessage("Save the gateway admin password before scheduling restarts.", "error");
+    els.gatewayPassword.focus();
+    return;
+  }
+  await runAction("Saving restart schedule.", async () => {
+    state.restartSchedule = await api("/api/restart-schedule", {
+      method: "POST",
+      body: {
+        days,
+        // Some browsers add seconds to a time input's value.
+        time: els.restartTime.value.slice(0, 5),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      },
+    });
+    renderRestartSchedule();
+    return days.length ? "Restart schedule saved." : "Scheduled restarts turned off.";
+  });
+}
+
 async function saveSpeedTestSchedule() {
   const cadence = els.speedTestCadence.value;
   const profile = els.speedTestProfile.value;
@@ -4539,6 +4631,7 @@ function updateControlState() {
   els.forgetGatewayButton.disabled = busy || !configured;
   els.saveWifiButton.disabled = busy || !configured || !els.wifiSsid.value.trim();
   els.saveSettingsButton.disabled = busy;
+  els.saveRestartScheduleButton.disabled = busy;
   els.speedTestRunButton.disabled = busy || Boolean(state.speedTestStatus?.running);
   els.speedTestSaveButton.disabled = busy;
   els.speedTestCadence.disabled = busy;

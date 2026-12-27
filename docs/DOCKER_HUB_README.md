@@ -128,6 +128,9 @@ keeps up to two years of bounded speed-test history when that feature is enabled
 | `WEB_PORT` | `8095` | Host port when using Compose |
 | `DRY_RUN` | `true` | Keeps reboot automation disabled until tested |
 | `WATCHDOG_ENABLED` | `true` | Enables the Docker watchdog loop |
+| `RESTART_SCHEDULE_DAYS` | empty | Days to restart the gateway, such as `mon,thu`; live even in Dry Run |
+| `RESTART_SCHEDULE_TIME` | `04:00` | 24-hour restart time |
+| `RESTART_SCHEDULE_TIMEZONE` | `UTC` | Time zone name for the restart time |
 | `MAP_RADIUS_KM` | `0.8` | Tower lookup radius |
 | `PUBLIC_IP_LOCATION_ENABLED` | `true` | Allows rough public-IP map fallback |
 | `OPENCELLID_API_KEY` | empty | Optional tower lookup key |

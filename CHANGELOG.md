@@ -6,6 +6,9 @@ All notable changes to this new project will be documented here.
 
 ### Added
 
+- Added scheduled gateway restarts on chosen weekdays at a chosen time, set in
+  Settings. They are off by default, run even in Dry Run, and respect the reboot
+  cooldown and 24-hour limit.
 - Added 300 MB Extended and 1 GB Maximum speed-test profiles with explicit
   schedule and manual-run data warnings.
 - Added Docker-owned gateway telemetry collection so signal and antenna graphs

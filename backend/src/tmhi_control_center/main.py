@@ -25,7 +25,7 @@ from .auth import (
     SessionSigner,
     client_address,
 )
-from .config import Settings
+from .config import CLOCK_TIME_PATTERN, WEEKDAYS, Settings, is_timezone
 from .connection import (
     CONNECTION_EVENT_KINDS,
     CONNECTION_HISTORY_START_KEY,
@@ -48,11 +48,12 @@ from .gateway import (
 from .geolocation import PublicIpLocationError, PublicIpLocator
 from .insights import build_homelab_insights
 from .ipv6 import IPV6_EVENT_KINDS, Ipv6Monitor
+from .restart_schedule import RestartScheduler
 from .speedtest import SpeedTestBusyError, SpeedTestError, SpeedTestManager
 from .storage import EventStore, compact_telemetry_snapshot
 from .telemetry import GatewayTelemetryCollector
 from .towers import build_tower_map_payload
-from .watchdog import Watchdog
+from .watchdog import RebootRefusedError, Watchdog
 
 
 settings = Settings.from_env()
@@ -139,6 +140,8 @@ watchdog = Watchdog(
     outage_diagnoser=_diagnose_outage,
 )
 watchdog_task: asyncio.Task[None] | None = None
+restart_scheduler = RestartScheduler(settings, store, watchdog)
+restart_task: asyncio.Task[None] | None = None
 speed_test_manager = SpeedTestManager(
     settings,
     store,
@@ -207,7 +210,7 @@ LOGIN_HTML, _ = _fingerprint_assets((STATIC_DIR / "login.html").read_text(encodi
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    global watchdog_task, speed_test_task, telemetry_task, ipv6_task
+    global watchdog_task, restart_task, speed_test_task, telemetry_task, ipv6_task
     await store.initialize()
     try:
         await change_tracker.initialize()
@@ -216,6 +219,9 @@ async def lifespan(_: FastAPI):
         logger.exception("Connection history backfill failed")
     await speed_test_manager.initialize()
     watchdog_task = asyncio.create_task(watchdog.run(), name="tmhi-control-center")
+    restart_task = asyncio.create_task(
+        restart_scheduler.run(), name="tmhi-restart-scheduler"
+    )
     speed_test_task = asyncio.create_task(
         speed_test_manager.run_scheduler(),
         name="tmhi-speed-test-scheduler",
@@ -234,6 +240,12 @@ async def lifespan(_: FastAPI):
             watchdog_task.cancel()
             try:
                 await watchdog_task
+            except asyncio.CancelledError:
+                pass
+        if restart_task:
+            restart_task.cancel()
+            try:
+                await restart_task
             except asyncio.CancelledError:
                 pass
         if speed_test_task:
@@ -300,6 +312,13 @@ class GatewayLoginRequest(BaseModel):
 class SettingsUpdateRequest(BaseModel):
     dry_run: bool | None = None
     tests_per_hour: int | None = Field(default=None, ge=1, le=720)
+
+
+class RestartScheduleRequest(BaseModel):
+    # No days turns scheduled restarts off.
+    days: list[Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]]
+    time: str = Field(..., pattern=CLOCK_TIME_PATTERN)
+    timezone: str = Field(..., min_length=1, max_length=64)
 
 
 class MapSettingsUpdateRequest(BaseModel):
@@ -900,6 +919,43 @@ async def update_settings(request: SettingsUpdateRequest) -> dict[str, Any]:
     return settings.safe_summary()
 
 
+@app.get("/api/restart-schedule")
+async def restart_schedule() -> dict[str, Any]:
+    return restart_scheduler.status()
+
+
+@app.post("/api/restart-schedule")
+async def update_restart_schedule(request: RestartScheduleRequest) -> dict[str, Any]:
+    if not is_timezone(request.timezone):
+        raise HTTPException(status_code=422, detail="Unknown time zone")
+    if request.days and not settings.gateway_password:
+        raise HTTPException(
+            status_code=409,
+            detail="Save the gateway admin password before scheduling restarts",
+        )
+    days = tuple(day for day in WEEKDAYS if day in request.days)
+    try:
+        managed_env.set_value("RESTART_SCHEDULE_DAYS", ",".join(days))
+        managed_env.set_value("RESTART_SCHEDULE_TIME", request.time)
+        managed_env.set_value("RESTART_SCHEDULE_TIMEZONE", request.timezone)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Restart schedule could not be saved",
+        ) from exc
+    # Before the live settings change, so a time just past cannot fire.
+    await restart_scheduler.schedule_changed()
+    settings.restart_schedule_days = days
+    settings.restart_schedule_time = request.time
+    settings.restart_schedule_timezone = request.timezone
+    await store.record(
+        "restart_settings_updated",
+        "Scheduled restarts updated" if days else "Scheduled restarts turned off",
+        {"days": list(days), "time": request.time, "timezone": request.timezone},
+    )
+    return restart_scheduler.status()
+
+
 @app.post("/api/map/settings")
 async def update_map_settings(request: MapSettingsUpdateRequest) -> dict[str, Any]:
     if (request.latitude is None) != (request.longitude is None):
@@ -1112,11 +1168,10 @@ async def gateway_login_clear() -> dict[str, Any]:
 async def reboot(request: RebootRequest) -> dict[str, Any]:
     try:
         return await watchdog.manual_reboot(force=request.force)
-    except GatewayError as exc:
-        # Also a RuntimeError, but the gateway failed; no safeguard refused.
-        raise _gateway_exception(exc) from exc
-    except RuntimeError as exc:
+    except RebootRefusedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except GatewayError as exc:
+        raise _gateway_exception(exc) from exc
     except Exception as exc:
         logger.exception("Manual reboot failed")
         raise HTTPException(status_code=502, detail=str(exc)) from exc

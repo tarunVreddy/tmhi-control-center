@@ -36,6 +36,10 @@ class GatewayProtocol(Protocol):
 OUTAGE_DIAGNOSIS_TIMEOUT_SECONDS = 5.0
 
 
+class RebootRefusedError(RuntimeError):
+    """A safeguard stopped a reboot before anything was sent to the gateway."""
+
+
 class Watchdog:
     def __init__(
         self,
@@ -301,8 +305,22 @@ class Watchdog:
         Dry Run governs only the watchdog's automatic reboots, so this always
         sends a live reboot. The cooldown and 24h cap still apply unless forced.
         """
+        return await self._live_reboot(source="manual", force=force, raise_on_failure=True)
+
+    async def scheduled_reboot(self) -> dict[str, Any]:
+        """Reboot the gateway because the user's restart schedule says so.
+
+        Live even in Dry Run, like a manual reboot: choosing the days and time is
+        the user's request. The cooldown and 24h cap always apply. A failure at
+        the gateway is recorded, not raised.
+        """
+        return await self._live_reboot(source="scheduled", force=False, raise_on_failure=False)
+
+    async def _live_reboot(
+        self, *, source: str, force: bool, raise_on_failure: bool
+    ) -> dict[str, Any]:
         if not self.settings.gateway_password:
-            raise RuntimeError("Save the gateway admin password before rebooting")
+            raise RebootRefusedError("Save the gateway admin password before rebooting")
         async with self._cycle_lock:
             now = utc_now()
             if not force:
@@ -310,17 +328,23 @@ class Watchdog:
                 async with self._state_lock:
                     cooldown_until = self.state.cooldown_until
                 if cooldown_until and now < cooldown_until:
-                    raise RuntimeError(
+                    raise RebootRefusedError(
                         f"Reboot cooldown is active until {cooldown_until.isoformat()}"
                     )
                 if reboot_count >= self.settings.max_reboots_per_24h:
-                    raise RuntimeError("Reboot limit for the last 24 hours has been reached")
+                    raise RebootRefusedError(
+                        "Reboot limit for the last 24 hours has been reached"
+                    )
 
             reachable = await self.gateway.is_reachable()
             if not reachable:
-                raise RuntimeError("Gateway local API is not reachable")
+                raise RebootRefusedError("Gateway local API is not reachable")
             await self._perform_reboot(
-                now, source="manual", force=force, dry_run=False, raise_on_failure=True
+                now,
+                source=source,
+                force=force,
+                dry_run=False,
+                raise_on_failure=raise_on_failure,
             )
             return await self.status_snapshot()
 
