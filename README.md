@@ -12,15 +12,6 @@ user's own system.
 > TMHI Control Center is an unofficial community project. It is not affiliated
 > with, endorsed by, or supported by T-Mobile.
 
-## Download The Android App
-
-Download the latest Android APK:
-
-- [tmhi-control-center-debug.apk](https://github.com/kevin1724/tmhi-control-center/releases/download/android-latest/tmhi-control-center-debug.apk)
-
-This is an early debug APK for testing. Android may ask the user to allow
-installs from unknown sources. A signed release build will be added later.
-
 ## What It Does
 
 - Shows live gateway health, internet status, cellular connection details, and
@@ -74,13 +65,6 @@ Planned project areas:
 
 - Standalone web frontend package.
 - Additional gateway model support.
-
-The native Android app lives under [android/](android/). It runs locally on the
-phone while the user has the app open and intentionally does not include the
-web/Docker watchdog's 24/7 background internet monitoring. Its five-tab mobile
-interface includes direct gateway controls, tower mapping, signal coaching, and
-an Android Keystore-encrypted Wi-Fi recovery vault for exposed SSIDs and
-credentials.
 
 Docker Hub page copy is available in
 [docs/DOCKER_HUB_README.md](docs/DOCKER_HUB_README.md).
@@ -321,7 +305,6 @@ Repository settings required for publishing:
 ```text
 tmhi-control-center/
 +-- backend/                  FastAPI app, gateway clients, tests, static UI
-+-- android/                  Native Android app
 +-- web/                      Future standalone web app placeholder
 +-- deploy/                   Optional deployment examples
 +-- docs/                     User and developer documentation

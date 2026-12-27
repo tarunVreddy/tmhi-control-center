@@ -19,11 +19,11 @@ tmhi-control-center/
 |   +-- pyproject.toml
 |   +-- requirements.txt
 |   +-- requirements-dev.txt
-+-- android/                   Native Android app
 +-- web/                       Future standalone web app placeholder
 +-- deploy/                    Optional deployment examples
 +-- docs/                      Additional project documentation
 |   +-- GATEWAY_TELEMETRY.md
+|   +-- GATEWAY_WIFI_API.md    Wi-Fi password and per-network calls the app does not use
 |   +-- DOCKER_HUB_README.md
 +-- .github/                   Issue/PR templates and active Actions workflows
 +-- .env.example               Reference for generated settings
