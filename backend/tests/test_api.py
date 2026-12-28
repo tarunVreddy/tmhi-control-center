@@ -1,6 +1,6 @@
 import importlib
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -748,6 +748,24 @@ def test_speed_test_schedule_and_manual_run(monkeypatch, tmp_path) -> None:
     assert "SPEEDTEST_PROFILE=accurate\n" in saved_settings
     assert "SPEEDTEST_TIMEZONE_OFFSET_MINUTES=-420\n" in saved_settings
     assert "SPEEDTEST_RETENTION_DAYS=180\n" in saved_settings
+
+
+def test_connection_history_covers_as_long_as_events_are_kept(monkeypatch, tmp_path) -> None:
+    main = load_main(monkeypatch, tmp_path)
+
+    with TestClient(main.app) as client:
+        now = datetime.now(timezone.utc)
+        lost = now - timedelta(days=200)
+        for at, kind in ((lost, "internet_lost"), (lost + timedelta(minutes=5), "internet_restored")):
+            client.portal.call(main.store.record, kind, kind, None, at)
+        quarter = client.get("/api/connection/history?days=90")
+        year = client.get("/api/connection/history?days=365")
+        too_long = client.get("/api/connection/history?days=366")
+
+    assert quarter.json()["outages"]["count"] == 0
+    assert year.json()["outages"]["count"] == 1
+    assert year.json()["outages"]["total_seconds"] == 300
+    assert too_long.status_code == 422
 
 
 def test_events_endpoint_defaults_to_ten_and_honors_larger_limits(monkeypatch, tmp_path) -> None:

@@ -179,28 +179,37 @@ See [.env.example](.env.example) for the full reference.
 
 ## Dashboard Pages
 
-`Dashboard` gives a live overview of internet status, signal quality, gateway
-uptime, connected devices, reboots, the latest speed test, and temperature when
-the gateway reports it, followed by separate LTE/5G telemetry, signal history
-charts, and the reboot button. SIM, connection, and hardware details are folded
-under `Details`. A single line appears at the top only when something needs
-attention.
+`Path` draws the connection as a line from the internet, through the tower and
+the gateway, to your home. The headline says whether everything is connected. In
+an outage, the stretch that failed breaks, and the text below the headline says
+what the watchdog will do next. Select a stop for its details:
 
-`Stability` shows outages, gateway restarts, connection and IPv6 changes on a
-timeline, speed-test history, the latest connectivity probes with a Check Now
-button, and an activity log of sign-ins, settings changes, reboots, and app
-events. Events are kept for a year.
+- **Internet:** the latest speed test, the connectivity checks, and the Check Now
+  and Test Speed buttons.
+- **Tower:** signal charts with the current, best, and worst readings, and radio
+  and cell details.
+- **Gateway:** uptime, reboots, the next scheduled restart, the reboot button,
+  and SIM and hardware details.
+- **Home:** connected devices and Wi-Fi settings.
+
+Below the line, three bars show the last 24 hours for the internet, the tower,
+and the gateway.
+
+`History` covers the last 7 days to 1 year. It shows outages, gateway restarts,
+and connection and IPv6 changes on a timeline that shares its cursor with the
+speed-test chart, and an activity log of sign-ins, settings changes, reboots, and
+app events. Events are kept for a year.
 
 Speed history is disabled by default. Settings supports 5, 10, 15, and
 30-minute intervals, hourly tests, and daily, weekly, or monthly schedules.
-The chart opens on the last 24 hours, while longer ranges remain available.
+The chart opens on the last 14 days, or longer for weekly and monthly schedules.
 Download and upload samples run one after the other. Settings contains the
 automatic schedule, test size, retention, and estimated daily and 30-day
 traffic. Test sizes range from 12 MB through 1 GB. Accurate and larger profiles
 use multiple 5 MB requests so provider request limits do not break the run,
 and uploads are streamed to keep Docker memory bounded. Users can retain
-results for 30 days, 90 days, 6 months, 1 year, or 2 years and open the
-complete retained range from the chart on `Stability`.
+results for 30 days, 90 days, 6 months, 1 year, or 2 years. The chart on
+`History` shows up to the last year.
 Reducing retention immediately removes older records. Test traffic and
 measurement metadata go to Cloudflare; saved results stay in the local SQLite
 database. See
@@ -208,7 +217,7 @@ database. See
 
 Temperature is shown only when the gateway firmware returns a real sensor
 reading. Stock G4AR firmware commonly omits it, so the dashboard removes the
-temperature tile and graph instead of showing an unavailable measurement.
+temperature reading and graph instead of showing an unavailable measurement.
 
 Docker samples available LTE/5G signal and antenna telemetry every minute by
 default, even when nobody has the dashboard open. Opening the dashboard reads
@@ -217,9 +226,7 @@ that stored history and continues refreshing the visible graphs once per minute.
 See [Gateway Telemetry](docs/GATEWAY_TELEMETRY.md) for the full field and
 history reference.
 
-`Devices` shows Wi-Fi configuration and connected LAN/Wi-Fi clients.
-
-`Signal` reads the gateway every 2 seconds while it is open, to help aim and
+`Aim` reads the gateway every 2 seconds while it is open, to help aim and
 place it, and shows the serving cell and nearby OpenCellID towers on a map.
 
 `Settings` stores the theme preference, tower data key, automatic speed tests and

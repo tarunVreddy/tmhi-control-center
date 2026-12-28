@@ -62,9 +62,8 @@ The browser requires confirmation for high-frequency or high-volume choices.
 ## Storage and Privacy
 
 Results are stored in `/data/control-center.db`. The dashboard lets each user
-choose 30 days, 90 days, 6 months, 1 year, or 2 years of retention. The `All`
-chart range displays the complete retained period with a hard limit on returned
-chart points. Reducing retention permanently deletes records older than the new
+choose 30 days, 90 days, 6 months, 1 year, or 2 years of retention. The chart
+shows up to the last year, with a hard limit on returned chart points. Reducing retention permanently deletes records older than the new
 selection as soon as the settings are saved.
 
 The database records the measured rates, timing, data volume, provider, trigger,

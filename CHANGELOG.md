@@ -14,7 +14,7 @@ All notable changes to this new project will be documented here.
 - Added Docker-owned gateway telemetry collection so signal and antenna graphs
   continue accumulating every minute while no browser is open.
 - Added user-selectable speed-history retention for 30 days, 90 days, 6
-  months, 1 year, or 2 years, plus an `All` chart range for retained results.
+  months, 1 year, or 2 years,.
 - Added 5, 10, 15, and 30-minute plus hourly speed-test schedules, a 125 MB
   Accurate profile, and server-side daily and 30-day usage estimates.
 - Added 24-hour, 7-day, 30-day, and 1-year speed-history chart ranges with
@@ -40,7 +40,11 @@ All notable changes to this new project will be documented here.
 
 - Signing in now always saves the gateway password, so reboots keep working after
   a restart.
-
+- Redesigned the web app around the path from the internet to your home. The
+  Dashboard and Devices pages are now `Path`, Stability is `History`, and Signal
+  is `Aim`. An outage breaks the stretch of the line that failed.
+- History uses one range, from 7 days to 1 year, for outages and speed tests. It
+  replaces the separate 24-hour and `All` ranges on the speed chart.
 - The theme can be set to System, Light, or Dark. System follows the device.
 
 ### Removed
