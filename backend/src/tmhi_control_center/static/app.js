@@ -1394,7 +1394,8 @@ function renderTrendChart(container, points, seriesDefinitions, options) {
     node.textContent = value;
     svg.append(node);
   };
-  text(formatChartTime(start, options.hours), margin.left, height - 6);
+  // A full day starts and ends at the same clock time.
+  text(options.hours === 24 && end - start > 72_000_000 ? "Yesterday" : formatChartTime(start, options.hours), margin.left, height - 6);
   text(formatChartTime(end, options.hours), plotRight, height - 6, "end");
 
   const plot = document.createElement("div");
