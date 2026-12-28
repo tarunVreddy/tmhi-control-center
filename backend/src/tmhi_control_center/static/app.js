@@ -10,8 +10,16 @@ const ACTIVITY_FILTERS = [
   ["app", "App"],
 ];
 const VIEW_STORAGE_KEY = "tmhi-control-center-view";
-const DEFAULT_VIEW = "dashboard";
-const MOVED_VIEWS = { diagnostics: "stability", map: "signal", aim: "signal" };
+const DEFAULT_VIEW = "path";
+// Pages that were renamed or merged, so a saved choice still opens the right one.
+const MOVED_VIEWS = {
+  dashboard: "path",
+  devices: "path",
+  stability: "history",
+  diagnostics: "history",
+  signal: "aim",
+  map: "aim",
+};
 const AIM_POLL_INTERVAL_MS = 2000;
 const AIM_MAX_CONSECUTIVE_ERRORS = 5;
 // Readings kept per metric for the aiming charts: five minutes at one every 2s.
@@ -23,6 +31,7 @@ const AIM_HISTORY_SAMPLES = 150;
 // height, RSRQ and CQI confirm a change, and RSSI and bars are too coarse to
 // aim by.
 const AIM_RADIO_ORDER = ["nr", "lte"];
+const SIGNAL_NAMES = { sinr: "Clarity", rsrp: "Power", rsrq: "Signal quality", cqi: "Channel quality", rssi: "Total power" };
 const AIM_METRIC_ORDER = ["sinr", "rsrp", "rsrq", "cqi", "rssi", "bars"];
 // The narrowest range each aiming chart spans. Gateways report whole numbers,
 // so without a floor a 1 dB wobble fills the chart and reads as a cliff.
@@ -31,6 +40,7 @@ const DEFAULT_MAP_CENTER = { latitude: 39.8283, longitude: -98.5795 };
 const DEFAULT_MAP_RADIUS_KM = 0.8;
 const MAP_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const LIVE_POLL_INTERVAL_MS = 60000;
+const STATUS_POLL_INTERVAL_MS = 15000;
 // The build this page was served as; the server stamps it into the markup.
 const PAGE_BUILD = document.querySelector('meta[name="tmhi-build"]')?.content || "";
 const SPEED_TEST_PROFILE_BYTES = {
@@ -41,21 +51,8 @@ const SPEED_TEST_PROFILE_BYTES = {
   maximum: 1_000_000_000,
 };
 
-// The history window has to be at least as wide as the gap between runs or the
-// chart reads empty while the schedule is working normally. Daily cadence
-// rotates across dayparts, so consecutive runs can sit 30 hours apart and a 24h
-// window misses them for part of every cycle.
-const SPEED_TEST_DEFAULT_RANGE = {
-  disabled: "7",
-  every_5_minutes: "1",
-  every_10_minutes: "1",
-  every_15_minutes: "1",
-  every_30_minutes: "1",
-  hourly: "1",
-  daily: "7",
-  weekly: "30",
-  monthly: "all",
-};
+// Schedules this sparse would leave the default two weeks nearly empty.
+const HISTORY_DAYS_BY_CADENCE = { weekly: 30, monthly: 90 };
 const SPEED_TEST_RUNS_PER_DAY = {
   disabled: 0,
   every_5_minutes: 288,
@@ -87,9 +84,12 @@ const state = {
   events: [],
   mapData: null,
   telemetryHistory: null,
-  telemetryHours: 6,
+  telemetryHours: 24,
   connectionHistory: null,
-  connectionDays: 14,
+  historyDays: 14,
+  historyDaysPinned: false,
+  serverLost: false,
+  stop: null,
   timelineSelectedKey: null,
   timelineHidden: new Set(),
   timelineVisible: [],
@@ -101,9 +101,6 @@ const state = {
   gatewayDetails: null,
   speedTestStatus: null,
   speedTestHistory: null,
-  speedTestDays: 1,
-  speedTestRange: "1",
-  speedTestRangePinned: false,
   speedTestBusy: false,
   activeView: DEFAULT_VIEW,
   theme: "system",
@@ -119,49 +116,46 @@ const state = {
 };
 
 const ids = [
-  "signOutButton",
   "actionMessage",
-  "aimMeter",
-  "attentionAction",
-  "attentionNote",
-  "attentionText",
+  "activityFilters",
   "aimMeterLabel",
   "aimMeterValue",
   "aimMetrics",
   "aimResetButton",
   "aimStateTag",
   "aimStatusMessage",
-  "aimSummary",
   "aimToggleButton",
   "aimUpdatedTag",
   "clearOpenCellIdButton",
   "clientCountTag",
-  "hidePrivacyAddresses",
-  "clientTableBody",
-  "connectedDetail",
+  "clientList",
   "connectionChangeCount",
   "connectionChangeDetail",
   "connectionTimeline",
-  "ipv6Card",
-  "ipv6Status",
-  "ipv6Detail",
-  "connectedMetric",
   "cqiTrendChart",
+  "dayLanes",
   "downloadSnapshotButton",
   "errorBanner",
   "eventsList",
-  "activityFilters",
-  "stabilityCheckButton",
-  "latestCheckLabel",
   "forceReboot",
   "gatewayDetailList",
-  "gatewayIdentity",
-  "gatewayReachTag",
+  "gatewayPanelHeading",
   "gatewaySections",
-  "gatewaySubtitle",
-  "internetDetail",
-  "internetMetric",
+  "gatewayStopNote",
+  "hidePrivacyAddresses",
+  "hidePrivacyRow",
+  "historyHeadline",
+  "homeStopNote",
+  "homeStretchNote",
+  "homeStretchValue",
+  "internetStopNote",
+  "internetStretchNote",
+  "internetStretchValue",
+  "ipv6Card",
+  "ipv6Detail",
+  "ipv6Status",
   "lastRefresh",
+  "latestCheckLabel",
   "lookupClientsButton",
   "mapLatitude",
   "mapLongitude",
@@ -171,45 +165,45 @@ const ids = [
   "mapStatusMessage",
   "nearbyTowerCountTag",
   "nearbyTowerTableBody",
+  "nextRestartNote",
   "openCellIdKey",
   "outageBreakdown",
   "outageCharts",
-  "outageCount",
-  "outageCountDetail",
   "outageDiagnosis",
   "outageHourChart",
   "outageHourZone",
   "outageMedian",
   "outageMedianDetail",
-  "probeTableBody",
+  "outageTotal",
+  "outageTotalDetail",
+  "pathDetail",
+  "pathHeadline",
+  "pathLine",
+  "probeList",
   "radioCards",
   "rebootButton",
-  "restartDays",
-  "restartNextRun",
-  "restartScheduleDetail",
-  "restartTime",
-  "saveRestartScheduleButton",
-  "nextRestartNote",
   "rebootMetric",
   "refreshButton",
   "refreshClientsButton",
   "restartCount",
+  "restartDays",
   "restartDetail",
+  "restartNextRun",
+  "restartScheduleDetail",
+  "restartTime",
+  "rsrpTrendChart",
   "saveMapCenterButton",
   "saveOpenCellIdButton",
+  "saveRestartScheduleButton",
   "saveSettingsButton",
   "saveWifiButton",
-  "signalQuality",
-  "signalScore",
+  "scoreTrendChart",
+  "signOutButton",
   "sinrTrendChart",
-  "stabilityCurrentLabel",
-  "stabilityTag",
-  "speedDetail",
-  "speedMetric",
+  "speedConnectionsBlock",
   "speedTestCadence",
   "speedTestConnections",
   "speedTestDataDetail",
-  "speedTestDataUsed",
   "speedTestDayparts",
   "speedTestDownload",
   "speedTestDownloadDetail",
@@ -217,8 +211,8 @@ const ids = [
   "speedTestLatency",
   "speedTestLatencyDetail",
   "speedTestNextRun",
-  "speedTestProfileLabel",
   "speedTestProfile",
+  "speedTestProfileLabel",
   "speedTestRetention",
   "speedTestRunButton",
   "speedTestSaveButton",
@@ -228,28 +222,28 @@ const ids = [
   "speedTestUploadDetail",
   "speedTestUsageEstimate",
   "speedTestUsageWarning",
-  "rsrpTrendChart",
-  "telemetryFreshness",
+  "stabilityCheckButton",
+  "stabilityCurrentLabel",
   "telemetryHistoryTag",
   "telemetryTrendGrid",
-  "temperatureDetail",
   "temperatureMetric",
   "temperatureMetricCard",
   "temperatureTrendChart",
   "temperatureTrendPanel",
-  "updateButton",
-  "timelineDetail",
-  "timelineFilters",
   "testFrequency",
   "themePicker",
-  "towerMap",
+  "timelineDetail",
+  "timelineFilters",
   "towerIdentityDetails",
-  "uptimeDetail",
+  "towerMap",
+  "towerStopNote",
+  "towerStretchNote",
+  "towerStretchValue",
+  "updateButton",
   "uptimeMetric",
   "useBrowserLocationButton",
   "useGatewayLocationButton",
   "watchdogNote",
-  "watchdogPhaseTag",
   "wifiDetails",
   "wifiRadioToggle",
   "wifiSsid",
@@ -313,11 +307,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
   initializeTheme();
   bindControls();
+  redrawOnResize(els.telemetryTrendGrid, renderTelemetryTrends);
+  redrawOnResize(els.speedTestTrendChart, () => {
+    renderConnectionTimeline();
+    renderSpeedChart();
+  });
   activateView(window.localStorage.getItem(VIEW_STORAGE_KEY) || DEFAULT_VIEW, {
     refreshMap: false,
   });
   refreshAll();
   window.setInterval(refreshLiveData, LIVE_POLL_INTERVAL_MS);
+  window.setInterval(pollStatus, STATUS_POLL_INTERVAL_MS);
   // iOS resumes a home-screen app where it left off instead of reloading it,
   // so coming back to the foreground is when a deploy gets noticed.
   window.addEventListener("pageshow", (event) => {
@@ -333,7 +333,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // early, and pick it back up on return unless the pause was deliberate.
     if (document.hidden) {
       stopAiming();
-    } else if (state.activeView === "signal" && !state.aimPaused) {
+    } else if (state.activeView === "aim" && !state.aimPaused) {
       startAiming();
     }
     if (!document.hidden && Date.now() - state.lastLiveRefreshAt >= LIVE_POLL_INTERVAL_MS) {
@@ -408,6 +408,9 @@ function bindControls() {
       openView(button.dataset.view);
     });
   });
+  els.pathLine.querySelectorAll("[data-stop]").forEach((button) => {
+    button.addEventListener("click", () => openStop(button.dataset.stop));
+  });
   document.querySelectorAll("[data-telemetry-hours]").forEach((button) => {
     button.addEventListener("click", () => {
       const hours = Number(button.dataset.telemetryHours);
@@ -416,22 +419,10 @@ function bindControls() {
       }
     });
   });
-  document.querySelectorAll("[data-stability-days]").forEach((button) => {
+  document.querySelectorAll("[data-history-days]").forEach((button) => {
     button.addEventListener("click", () => {
-      const days = Number(button.dataset.stabilityDays);
-      if (Number.isFinite(days)) {
-        refreshConnectionHistory(days);
-      }
-    });
-  });
-  document.querySelectorAll("[data-speedtest-days]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const range = button.dataset.speedtestDays;
-      const days = speedTestRangeToDays(range);
-      if (Number.isFinite(days)) {
-        state.speedTestRangePinned = true;
-        refreshSpeedTestHistory(days, range);
-      }
+      state.historyDaysPinned = true;
+      refreshHistory(Number(button.dataset.historyDays));
     });
   });
 
@@ -453,6 +444,7 @@ function setTheme(theme) {
   const shown = state.theme === "system" ? systemTheme : state.theme;
   document.documentElement.dataset.theme = shown;
   document.documentElement.style.colorScheme = shown;
+  document.querySelector('meta[name="theme-color"]').content = shown === "dark" ? "#130d2c" : "#ffffff";
   for (const input of els.themePicker.querySelectorAll("input")) {
     input.checked = input.value === state.theme;
   }
@@ -469,7 +461,9 @@ function saveTheme(theme) {
 }
 
 function selectView(name) {
-  // A choice saved before pages were merged still lands on the right one.
+  if (name === "devices") {
+    state.stop = "home";
+  }
   const requestedView = MOVED_VIEWS[name] || String(name || DEFAULT_VIEW);
   const availableViews = new Set(
     Array.from(document.querySelectorAll("[data-view-panel]")).map((panel) => panel.dataset.viewPanel)
@@ -494,12 +488,16 @@ function activateView(name, { refreshMap = true } = {}) {
   selectView(name);
   // Only poll while the view is on screen; nothing else needs a 2s cadence.
   // An explicit Stop is respected until the button is used again.
-  if (state.activeView === "signal" && !state.aimPaused) {
+  if (state.activeView === "aim" && !state.aimPaused) {
     startAiming();
   } else {
     stopAiming();
   }
-  if (state.activeView === "signal") {
+  if (state.activeView === "history") {
+    renderConnectionTimeline();
+    renderSpeedChart();
+  }
+  if (state.activeView === "aim") {
     scheduleMainMapRender();
     if (refreshMap) {
       window.setTimeout(() => {
@@ -531,8 +529,8 @@ async function refreshAll({ quiet = false } = {}) {
       ["telemetryHistory", "History", `/api/gateway/telemetry/history?hours=${state.telemetryHours}`],
       ["restartSchedule", "Restart schedule", "/api/restart-schedule"],
       ["speedTestStatus", "Speed schedule", "/api/speedtest/status"],
-      ["speedTestHistory", "Speed history", `/api/speedtest/history?days=${state.speedTestDays}`],
-      ["connectionHistory", "Connection history", `/api/connection/history?days=${state.connectionDays}`],
+      ["speedTestHistory", "Speed history", `/api/speedtest/history?days=${state.historyDays}`],
+      ["connectionHistory", "Connection history", `/api/connection/history?days=${state.historyDays}`],
     ];
     const [detailsResult, ...results] = await Promise.allSettled([
       api("/api/gateway/details"),
@@ -545,19 +543,26 @@ async function refreshAll({ quiet = false } = {}) {
       if (result.status === "fulfilled") {
         state[key] = result.value;
       } else {
-        errors.push(`${label}: ${result.reason.message}`);
+        errors.push([key, `${label}: ${result.reason.message}`]);
       }
     });
+    // The headline already says the gateway is not answering; its own calls
+    // failing as well is not news.
+    const silent = state.overview?.detection?.reachable === false;
+    const shown = errors
+      .filter(([key]) => !(silent && ["overview", "wifi", "clients", "mapData"].includes(key)))
+      .map(([, message]) => message);
     // Device details need a gateway login; without one the card falls back to
     // the overview's device block, so a failure here is not worth a banner.
     state.gatewayDetails = detailsResult.status === "fulfilled" ? detailsResult.value : null;
 
-    await applySpeedTestDefaultRange();
+    state.serverLost = results[1].status === "rejected";
+    await applyDefaultHistoryRange();
 
     renderAll();
-    setText(els.lastRefresh, `Updated ${formatTime(new Date())}`);
-    if (errors.length) {
-      showError(errors.join(" | "));
+    setText(els.lastRefresh, `Updated ${formatChartTime(Date.now(), 1)}`);
+    if (shown.length) {
+      showError(shown.join(" | "));
     }
   } finally {
     // Even if a render throws, or Refresh stays disabled until a reload.
@@ -590,7 +595,7 @@ async function refreshLiveData() {
       api("/api/status"),
       api("/api/gateway/overview"),
       api(`/api/gateway/telemetry/history?hours=${state.telemetryHours}`),
-      api(`/api/connection/history?days=${state.connectionDays}`),
+      api(`/api/connection/history?days=${state.historyDays}`),
       api("/api/restart-schedule"),
     ]);
     if (restartResult.status === "fulfilled") {
@@ -599,6 +604,7 @@ async function refreshLiveData() {
     if (statusResult.status === "fulfilled") {
       state.status = statusResult.value;
     }
+    state.serverLost = statusResult.status === "rejected";
     if (overviewResult.status === "fulfilled") {
       state.overview = overviewResult.value;
     }
@@ -609,14 +615,15 @@ async function refreshLiveData() {
       state.connectionHistory = connectionResult.value;
     }
 
-    renderHeader();
-    renderOverviewMetrics();
+    renderPath();
+    renderDayLanes();
+    renderProbes();
     renderRadioStack();
-      renderTelemetryTrends();
-    renderConnectionStability();
+    renderTelemetryTrends();
+    renderHistory();
     renderDetails();
     renderRestartSchedule();
-    setText(els.lastRefresh, `Live ${formatTime(new Date())}`);
+    setText(els.lastRefresh, `Updated ${formatChartTime(Date.now(), 1)}`);
   } finally {
     state.lastLiveRefreshAt = Date.now();
     state.liveRefreshing = false;
@@ -689,7 +696,7 @@ function canReloadForUpdate() {
     state.timelineDragging ||
     state.mapBusy ||
     state.snapshotBusy ||
-    (state.activeView === "signal" && state.aimTimer)
+    (state.activeView === "aim" && state.aimTimer)
   );
 }
 
@@ -706,32 +713,38 @@ async function refreshTelemetryHistory(hours) {
   }
 }
 
-async function refreshConnectionHistory(days) {
-  state.connectionDays = Math.max(1, Math.min(90, Number(days) || 14));
-  renderConnectionStability();
-  try {
-    state.connectionHistory = await api(
-      `/api/connection/history?days=${state.connectionDays}`
-    );
-    renderConnectionStability();
-    renderTelemetryTrends();
-    renderSpeedTests();
-  } catch (error) {
-    showError(`Connection history: ${error.message}`);
+async function refreshHistory(days) {
+  state.historyDays = days;
+  renderHistory();
+  const [connection, speed] = await Promise.allSettled([
+    api(`/api/connection/history?days=${days}`),
+    api(`/api/speedtest/history?days=${days}`),
+  ]);
+  if (days !== state.historyDays) {
+    // Another range was picked while this one loaded.
+    return;
+  }
+  if (connection.status === "fulfilled") {
+    state.connectionHistory = connection.value;
+  }
+  if (speed.status === "fulfilled") {
+    state.speedTestHistory = speed.value;
+  }
+  renderHistory();
+  renderSpeedTests();
+  renderPath();
+  renderDayLanes();
+  renderTelemetryTrends();
+  const failed = [connection, speed].find((result) => result.status === "rejected");
+  if (failed) {
+    showError(`History: ${failed.reason.message}`);
   }
 }
 
-async function refreshSpeedTestHistory(days, range = String(days)) {
-  state.speedTestDays = Math.max(1, Math.min(730, Number(days) || 1));
-  state.speedTestRange = range;
-  renderSpeedTests();
-  try {
-    state.speedTestHistory = await api(
-      `/api/speedtest/history?days=${state.speedTestDays}`
-    );
-    renderSpeedTests();
-  } catch (error) {
-    showError(`Speed history: ${error.message}`);
+async function applyDefaultHistoryRange() {
+  const days = HISTORY_DAYS_BY_CADENCE[state.speedTestStatus?.cadence] || 14;
+  if (!state.historyDaysPinned && days !== state.historyDays) {
+    await refreshHistory(days);
   }
 }
 
@@ -817,12 +830,12 @@ function readError(payload, status) {
 }
 
 function renderAll() {
-  renderHeader();
-  renderOverviewMetrics();
+  renderPath();
+  renderDayLanes();
   renderRadioStack();
   renderTelemetryTrends();
   renderSpeedTests();
-  renderConnectionStability();
+  renderHistory();
   renderDetails();
   renderControls();
   renderClients();
@@ -832,167 +845,346 @@ function renderAll() {
   renderGatewaySections();
 }
 
-function renderHeader() {
-  const detection = state.overview?.detection || {};
-  const device = state.overview?.device || {};
-  const connection = state.overview?.connection || {};
-  const title = compactJoin([device.manufacturer, device.model]) || device.name;
-  const network = compactJoin([connection.network_type, connection.band], " / ");
-
-  setText(els.gatewayIdentity, title || "Gateway dashboard");
-  setText(
-    els.gatewaySubtitle,
-    compactJoin([device.name, network, formatDate(state.overview?.observed_at)], " - ") ||
-      "Waiting for gateway telemetry"
-  );
-
-  if (detection.reachable === true) {
-    setTag(
-      els.gatewayReachTag,
-      detection.supported === false ? "Detected, limited" : "Gateway online",
-      detection.supported === false ? "warn" : "good"
-    );
-  } else if (detection.reachable === false) {
-    setTag(els.gatewayReachTag, "Gateway offline", "bad");
-  } else {
-    setTag(els.gatewayReachTag, "Detecting", "muted");
+// The line from the internet to the home. Checks run from the home end, so a
+// break hides everything past it: those stretches are unknown, not fine.
+function connectionState() {
+  const status = state.status || {};
+  const reachable = state.overview?.detection?.reachable ?? status.gateway_reachable;
+  if (state.serverLost) {
+    return { kind: "lost", broken: "", unknown: ["internet", "tower", "home"] };
   }
+  if (typeof status.internet_online !== "boolean") {
+    return { kind: "checking", broken: "", unknown: ["internet", "tower", "home"] };
+  }
+  if (status.internet_online) {
+    return reachable === false
+      ? { kind: "silent", broken: "", unknown: ["tower"], stop: "gateway" }
+      : { kind: "online", broken: "", unknown: [] };
+  }
+  if (reachable === false) {
+    return { kind: "offline", broken: "home", unknown: ["internet", "tower"], stop: "gateway" };
+  }
+  const radios = Array.isArray(state.overview?.radios) ? state.overview.radios : [];
+  const attached = radios.length
+    ? radios.some((radio) => radio.active !== false)
+    : state.connectionHistory?.current?.mode !== "none";
+  return attached
+    ? { kind: "offline", broken: "internet", unknown: [], stop: "internet" }
+    : { kind: "offline", broken: "tower", unknown: ["internet"], stop: "tower" };
 }
 
-function renderOverviewMetrics() {
+function renderPath() {
   const status = state.status || {};
   const overview = state.overview || {};
   const signal = overview.signal || {};
-  const system = overview.system || {};
+  const connection = connectionState();
 
-  setText(els.internetMetric, booleanLabel(status.internet_online, "Online", "Offline"));
-  setTone(els.internetMetric, toneFromBoolean(status.internet_online));
+  setText(els.pathHeadline, pathHeadline(connection));
+  setText(els.pathDetail, pathDetail(connection));
+
+  // A chosen stop stays open; otherwise the panel follows the trouble.
+  const open = state.stop || connection.stop || "tower";
+  for (const button of els.pathLine.querySelectorAll("[data-stop]")) {
+    const stretch = button.dataset.stretch;
+    button.classList.toggle("is-open", !stretch && button.dataset.stop === open);
+    button.setAttribute("aria-expanded", String(button.dataset.stop === open));
+    button.classList.toggle("is-broken", Boolean(stretch) && stretch === connection.broken);
+    button.classList.toggle("is-unknown", Boolean(stretch) && connection.unknown.includes(stretch));
+  }
+  document.querySelectorAll("[data-stop-panel]").forEach((panel) => {
+    panel.hidden = panel.dataset.stopPanel !== open;
+  });
+
+  const probes = status.last_probe_results || [];
+  const latencies = probes
+    .filter((probe) => probe.success && isFiniteReading(probe.latency_ms))
+    .map((probe) => Number(probe.latency_ms))
+    .sort((a, b) => a - b);
   setText(
-    els.internetDetail,
-    status.last_error ||
-      (status.last_check_at ? `Checked ${formatTime(new Date(status.last_check_at))}` : "No check yet")
+    els.internetStopNote,
+    status.total_probes ? `${status.successful_probes} of ${status.total_probes} checks` : "Not checked yet"
   );
+  const speed = latestSpeedTest();
+  renderStretch("internet", connection, [
+    latencies.length ? `${Math.round(latencies[Math.floor(latencies.length / 2)])} ms` : "--",
+    speed ? `${Math.round(speed.download_mbps)} down, ${Math.round(speed.upload_mbps)} up` : "Response time",
+  ]);
 
-  const score = signal.score;
-  setText(els.signalScore, Number.isFinite(score) ? `${score}%` : "--");
-  setTone(els.signalScore, toneFromQuality(signal.quality));
-  setText(els.signalQuality, signal.quality || "Unknown");
+  const radios = (Array.isArray(overview.radios) ? overview.radios : []).filter((radio) => radio.active !== false);
+  setText(
+    els.towerStopNote,
+    radios.map((radio) => compactJoin([{ nr: "5G", lte: "LTE" }[radio.key] || radio.label, radio.cell?.band])).join(", ") || "No signal data"
+  );
+  renderStretch("tower", connection, [
+    Number.isFinite(signal.score) ? `${signal.score}%` : "--",
+    signal.quality ? `${signal.quality} signal` : "No signal reading",
+  ]);
 
-  const temperature = system.temperature;
+  const uptime = overview.system?.uptime;
+  const silent = connection.kind === "silent" || connection.broken === "home";
+  setText(els.gatewayStopNote, silent ? "Not answering" : uptime ? `Up ${uptime}` : "No uptime reported");
+
+  const devices = state.clients?.count ?? state.clients?.devices?.length;
+  renderStretch("home", connection, [
+    Number.isFinite(devices) ? String(devices) : "--",
+    Number.isFinite(devices) ? (devices === 1 ? "device" : "devices") : "No device list",
+  ]);
+  const wifi = state.wifi || {};
+  setText(els.homeStopNote, wifi.radio_enabled === false ? "Wi-Fi is off" : wifi.ssid || overview.wifi?.ssid || "Your network");
+
+  const device = overview.device || {};
+  setText(els.gatewayPanelHeading, compactJoin([device.manufacturer, device.model]) || device.name || "Gateway");
+  setText(els.uptimeMetric, uptime || "--");
+  setText(els.rebootMetric, String(status.reboot_count_24h || 0));
+  const temperature = overview.system?.temperature;
   const hasTemperature = isFiniteReading(temperature?.celsius);
   els.temperatureMetricCard.hidden = !hasTemperature;
   if (hasTemperature) {
     setText(els.temperatureMetric, temperature.display || `${temperature.celsius} C`);
-    setTone(els.temperatureMetric, "info");
-    setText(els.temperatureDetail, `${formatValue(temperature.fahrenheit)} F`);
-  }
-
-  setText(els.uptimeMetric, system.uptime || "--");
-  setTone(els.uptimeMetric, system.uptime ? "good" : "muted");
-  setText(els.uptimeDetail, system.update_state ? `Update ${system.update_state}` : "Gateway runtime");
-
-  const clientCount = state.clients?.count ?? state.clients?.devices?.length ?? 0;
-  setText(els.connectedMetric, String(clientCount));
-  setTone(els.connectedMetric, clientCount ? "info" : "muted");
-  setText(els.connectedDetail, clientCount === 1 ? "Connected client" : "Connected clients");
-
-  setText(els.rebootMetric, String(status.reboot_count_24h || 0));
-  setTone(els.rebootMetric, status.reboot_count_24h ? "warn" : "muted");
-
-  setTag(els.watchdogPhaseTag, phaseText(status.phase) || "Initializing", toneFromPhase(status.phase));
-  renderAttention();
-}
-
-// One line above the tiles, shown only while something needs doing.
-function renderAttention() {
-  const item = attentionItem();
-  els.attentionNote.hidden = !item;
-  if (item) {
-    els.attentionNote.dataset.view = item.view;
-    els.attentionNote.disabled = !item.view;
-    setText(els.attentionText, item.text);
-    setText(els.attentionAction, item.action);
   }
 }
 
-function attentionItem() {
-  const reachable = state.overview?.detection?.reachable ?? state.status?.gateway_reachable;
-  if (reachable === false) {
-    return {
-      text: "The gateway is not answering on the local network.",
-      action: "Open Stability",
-      view: "stability",
-    };
+function renderStretch(name, connection, [value, note]) {
+  const seconds = state.status?.outage_seconds;
+  let shown = [value, note];
+  if (connection.broken === name) {
+    shown = ["Broken", Number.isFinite(seconds) ? `For ${formatOutageDuration(seconds)}` : "No reply"];
+  } else if (connection.unknown.includes(name)) {
+    shown = ["?", "Can't tell from here"];
   }
-  if (state.status?.internet_online === false) {
-    return {
-      text: "Internet checks are failing.",
-      action: "Open Stability",
-      view: "stability",
-    };
-  }
-  if (state.config && !state.config.gateway_password_configured) {
-    return {
-      text: `Reboots, Wi-Fi, and the device list are off. ${NO_LOGIN_TEXT}`,
-      action: "",
-      view: "",
-    };
-  }
-  return null;
+  setText(els[`${name}StretchValue`], shown[0]);
+  setText(els[`${name}StretchNote`], shown[1]);
 }
 
+function pathHeadline(connection) {
+  const quality = String(state.overview?.signal?.quality || "").toLowerCase();
+  const ago = spokenAgo(state.status?.outage_seconds);
+  switch (connection.kind) {
+    case "lost":
+      return "The Control Center is not responding";
+    case "checking":
+      return state.status?.watchdog_enabled === false ? "Automatic checks are off" : "Checking your connection";
+    case "silent":
+      return "The internet works, but the gateway is not answering";
+    case "online":
+      return ["weak", "poor"].includes(quality) ? "Connected, but the signal is weak" : "Everything is connected";
+    default:
+      break;
+  }
+  if (["rebooting", "post_reboot_grace"].includes(state.status?.phase)) {
+    return "The gateway is restarting";
+  }
+  return {
+    home: `The gateway stopped answering ${ago}`,
+    tower: `The gateway lost the tower ${ago}`,
+    internet: `The internet stopped answering ${ago}`,
+  }[connection.broken];
+}
+
+// What happens next, or when things were last known to be fine.
+function pathDetail(connection) {
+  const status = state.status || {};
+  const config = state.config || {};
+  const checked = status.last_check_at ? formatChartTime(status.last_check_at, 1) : "";
+  if (connection.kind === "lost") {
+    return checked ? `The last check it reported was at ${checked}.` : "";
+  }
+  if (connection.kind !== "offline") {
+    if (state.config && !config.gateway_password_configured) {
+      return `Reboots, Wi-Fi, and the device list are off. ${NO_LOGIN_TEXT}`;
+    }
+    return compactJoin([
+      status.last_error,
+      checked
+        ? `Checked at ${checked}`
+        : status.watchdog_enabled === false
+          ? "Select Internet, then Check Now, to run one"
+          : "Waiting for the first check",
+    ], ". ");
+  }
+  const until = (value) => (value ? ` until ${formatChartTime(value, 1)}` : "");
+  const unreachable = "It can't be rebooted from here until it answers.";
+  if (connection.broken === "home" && ["confirming_outage", "outage_confirmed"].includes(status.phase)) {
+    return unreachable;
+  }
+  const left = Number(config.failure_threshold_seconds) - Number(status.outage_seconds);
+  return {
+    confirming_outage:
+      left > 0
+        ? `The gateway will reboot itself in ${formatOutageDuration(left)} if nothing changes.`
+        : "The gateway will reboot itself at the next check if nothing changes.",
+    outage_confirmed: "Rebooting the gateway now.",
+    rebooting: "Rebooting the gateway now.",
+    post_reboot_grace: `Waiting for it to reconnect${until(status.post_reboot_grace_until)}.`,
+    startup_grace: `The app just started, so automatic reboots wait${until(status.startup_grace_until)}.`,
+    reboot_cooldown: `It rebooted recently, so the next automatic reboot waits${until(status.cooldown_until)}.`,
+    reboot_limit_reached: `It has already used its ${config.max_reboots_per_24h} automatic reboots for 24 hours.`,
+    reboot_failed: "The last reboot request failed.",
+    gateway_unreachable: unreachable,
+    login_needed: `Automatic reboots are off. ${NO_LOGIN_TEXT}`,
+    disabled: "Automatic reboots are off.",
+  }[status.phase] || compactJoin([phaseText(status.phase), status.last_error], ". ");
+}
+
+function spokenAgo(seconds) {
+  const minutes = Math.floor(Number(seconds) / 60);
+  if (!Number.isFinite(minutes)) {
+    return "just now";
+  }
+  if (minutes < 1) {
+    return "just now";
+  }
+  if (minutes < 120) {
+    return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  }
+  return `${Math.floor(minutes / 60)} hours ago`;
+}
+
+function openStop(name) {
+  state.stop = name;
+  renderPath();
+  renderTelemetryTrends();
+  // On a phone the panel opens below the line, often off screen.
+  const panel = document.querySelector(`[data-stop-panel="${name}"]`);
+  if (panel.getBoundingClientRect().top > window.innerHeight * 0.75) {
+    panel.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
+}
+
+function latestSpeedTest() {
+  const points = Array.isArray(state.speedTestHistory?.points) ? state.speedTestHistory.points : [];
+  return points.filter((point) => point.success).at(-1) || null;
+}
+
+// The watchdog checks far more often than the full refresh, so an outage
+// reaches the headline within seconds instead of up to a minute.
+async function pollStatus() {
+  if (document.hidden || state.activeView !== "path" || state.refreshing || state.liveRefreshing || state.actionBusy) {
+    return;
+  }
+  const before = state.status?.internet_online;
+  const wasLost = state.serverLost;
+  try {
+    state.status = await api("/api/status");
+    state.serverLost = false;
+  } catch {
+    state.serverLost = true;
+  }
+  renderPath();
+  renderProbes();
+  if (!state.serverLost && (wasLost || before !== state.status.internet_online)) {
+    refreshLiveData();
+  }
+}
+
+// One bar per stop for the last day, with a gap wherever it let go.
+function renderDayLanes() {
+  replaceChildren(els.dayLanes);
+  const history = state.connectionHistory;
+  const end = Date.parse(history?.range_end);
+  if (!Number.isFinite(end)) {
+    els.dayLanes.append(emptyNode("The last day appears once connection history loads."));
+    return;
+  }
+  const start = end - 86_400_000;
+  const within = (from, to) => to > start && from < end;
+  const outages = (history.outages?.periods || [])
+    .map((outage) => ({ from: Date.parse(outage.started_at), to: Date.parse(outage.ended_at || history.range_end) }))
+    .filter((outage) => within(outage.from, outage.to));
+  const offline = outages.reduce((total, outage) => total + Math.min(outage.to, end) - Math.max(outage.from, start), 0);
+  const segments = timelineModeSegments(start, end);
+  const lost = segments.filter((segment) => segment.mode.mode === "none");
+  const unknown = segments.filter((segment) => segment.mode.mode === "unknown");
+  const changes = (history.changes || []).map((change) => ({ ...change, time: Date.parse(change.timestamp) }));
+  const today = (kind) => changes.filter((change) => change.kind === kind && change.time > start);
+  const switches = today("connection_changed");
+  const restarts = today("gateway_restarted");
+  const count = (number, noun) => `${number} ${noun}${number === 1 ? "" : "s"}`;
+
+  const lanes = [
+    [
+      "Internet",
+      outages.length ? `${count(outages.length, "outage")}, ${formatOutageDuration(offline / 1000)}` : "No outages",
+      outages.map((outage) => ({ ...outage, kind: "break", title: "Internet outage" })),
+    ],
+    [
+      "Tower",
+      lost.length ? `Lost ${count(lost.length, "time")}` : switches.length ? count(switches.length, "change") : "No changes",
+      [
+        ...unknown.map((segment) => ({ from: segment.start, to: segment.end, kind: "unknown", title: "Not recorded" })),
+        ...lost.map((segment) => ({ from: segment.start, to: segment.end, kind: "break", title: "No tower" })),
+        ...switches.map((change) => ({ from: change.time, to: change.time, kind: "tick", title: change.message })),
+      ],
+    ],
+    [
+      "Gateway",
+      restarts.length ? count(restarts.length, "restart") : "No restarts",
+      restarts.map((change) => ({ from: change.time, to: change.time, kind: "break", title: change.message })),
+    ],
+  ];
+  for (const [name, summary, marks] of lanes) {
+    const label = document.createElement("b");
+    label.textContent = name;
+    const bar = document.createElement("div");
+    bar.className = "lane";
+    for (const mark of marks) {
+      const node = document.createElement("i");
+      node.className = `lane-${mark.kind}`;
+      const from = Math.max(mark.from, start);
+      // Something happening right now would otherwise sit past the end.
+      node.style.left = `min(${((from - start) / 86_400_000) * 100}%, calc(100% - 12px))`;
+      node.style.width = `${((Math.min(mark.to, end) - from) / 86_400_000) * 100}%`;
+      node.title = `${mark.title}, ${formatDate(new Date(mark.from))}`;
+      bar.append(node);
+    }
+    const note = document.createElement("span");
+    note.textContent = summary;
+    els.dayLanes.append(label, note, bar);
+  }
+  const axis = document.createElement("div");
+  axis.className = "lane-axis";
+  for (const text of [`Yesterday, ${formatChartTime(start, 1)}`, "Now"]) {
+    const label = document.createElement("span");
+    label.textContent = text;
+    axis.append(label);
+  }
+  els.dayLanes.append(axis);
+}
+
+// The rest of what the radio reports; the charts above cover clarity, power,
+// and channel quality.
 function renderRadioStack() {
   const radios = Array.isArray(state.overview?.radios) ? state.overview.radios : [];
-  setText(
-    els.telemetryFreshness,
-    state.overview?.observed_at ? `Sampled ${formatDate(state.overview.observed_at)}` : "Waiting for data"
-  );
-
   replaceChildren(els.radioCards);
   if (!radios.length) {
-    els.radioCards.append(emptyNode("No LTE or 5G radio blocks were returned by this firmware."));
+    els.radioCards.append(emptyNode("No LTE or 5G radio details were returned by this firmware."));
     return;
   }
 
   for (const radio of radios) {
-    const card = document.createElement("article");
-    card.className = `radio-status-card radio-status-card--${radio.key || "unknown"}`;
-
-    const header = document.createElement("div");
-    header.className = "radio-card-header";
-    const titleGroup = document.createElement("div");
-    const eyebrow = document.createElement("span");
-    eyebrow.textContent = radio.active === false ? "Not registered" : "Active radio";
+    const block = document.createElement("div");
     const title = document.createElement("h3");
     title.textContent = radio.label || humanize(radio.key);
-    titleGroup.append(eyebrow, title);
-    const quality = document.createElement("span");
-    quality.className = `tag tag--${toneFromQuality(radio.quality)}`;
-    quality.textContent = Number.isFinite(radio.score)
-      ? `${radio.score}% ${radio.quality || ""}`.trim()
-      : radio.active === false
-        ? "Idle"
-        : "Connected";
-    header.append(titleGroup, quality);
-
-    const metricGrid = document.createElement("div");
-    metricGrid.className = "radio-metric-grid";
-    const metrics = Array.isArray(radio.metrics) ? radio.metrics : [];
-    for (const metric of metrics) {
-      const metricNode = document.createElement("div");
-      metricNode.className = `radio-metric radio-metric--${toneFromQuality(metric.rating)}`;
-      const label = document.createElement("span");
-      label.textContent = metric.label || humanize(metric.key);
-      const value = document.createElement("strong");
-      value.textContent = metric.display || formatValue(metric.value);
-      metricNode.append(label, value);
-      metricGrid.append(metricNode);
+    // One radio's score is already on the line above.
+    if (radio.active === false || radios.length > 1) {
+      title.append(" ", ratingNode(
+        radio.active === false ? "Not registered" : compactJoin([radio.quality, `${radio.score ?? "--"}%`], ", "),
+        radio.active === false ? "muted" : toneFromQuality(radio.quality)
+      ));
     }
+    block.append(title);
 
-    const facts = document.createElement("dl");
-    facts.className = "radio-fact-grid";
     const cell = radio.cell && typeof radio.cell === "object" ? radio.cell : {};
-    const factEntries = [
+    const metrics = (Array.isArray(radio.metrics) ? radio.metrics : [])
+      .filter((metric) => !["sinr", "rsrp", "cqi"].includes(metric.key))
+      .map((metric) => [metric.label || humanize(metric.key), metric.display || metric.value]);
+    const facts = document.createElement("dl");
+    facts.className = "facts";
+    for (const [label, text] of [
+      ...metrics,
       ["Band", cell.band],
       ["Bandwidth", cell.bandwidth],
       ["Antenna", radio.antenna],
@@ -1001,113 +1193,393 @@ function renderRadioStack() {
       ["Cell ID", cell.cell_id],
       [cell.node_label || "Node ID", cell.node_id],
       ["TAC", cell.tac],
-    ].filter(([, value]) => hasDisplayValue(value));
-    for (const [labelText, valueText] of factEntries) {
+    ].filter(([, value]) => hasDisplayValue(value))) {
       const item = document.createElement("div");
       const term = document.createElement("dt");
-      term.textContent = labelText;
+      term.textContent = label;
       const value = document.createElement("dd");
-      value.textContent = formatValue(valueText);
+      value.textContent = formatValue(text);
       item.append(term, value);
       facts.append(item);
     }
-
-    if (!metrics.length) {
-      metricGrid.append(emptyNode("Signal measurements are not exposed for this radio."));
-    }
-    card.append(header, metricGrid);
-    if (factEntries.length) {
-      card.append(facts);
-    }
+    block.append(facts);
     if (radio.note) {
       const note = document.createElement("p");
-      note.className = "radio-card-note";
+      note.className = "note";
       note.textContent = radio.note;
-      card.append(note);
+      block.append(note);
     }
-    els.radioCards.append(card);
+    els.radioCards.append(block);
   }
+}
+
+// A status word with its colored dot, so color never carries it alone.
+function ratingNode(text, tone) {
+  const node = document.createElement("small");
+  node.className = "rating";
+  const dot = document.createElement("i");
+  dot.className = "status-dot";
+  node.dataset.tone = tone;
+  node.append(dot, text);
+  return node;
+}
+
+function redrawOnResize(element, draw) {
+  let drawn = 0;
+  new ResizeObserver(() => {
+    const width = element.clientWidth;
+    if (width && width !== drawn) {
+      drawn = width;
+      draw();
+    }
+  }).observe(element);
 }
 
 function renderTelemetryTrends() {
   const points = telemetryPointsWithCurrent();
-  const hasTemperature = isFiniteReading(
-    state.overview?.system?.temperature?.celsius
-  );
-  const storedCount = Number(state.telemetryHistory?.count || 0);
+  const hasTemperature = isFiniteReading(state.overview?.system?.temperature?.celsius);
   const collector = state.telemetryHistory?.collector || {};
-  const configuredCollector = state.config?.telemetry_history || {};
-  const collectorEnabled = collector.enabled ?? configuredCollector.enabled ?? true;
-  const collectorInterval = Number(
-    collector.interval_seconds || configuredCollector.sample_interval_seconds || 60
-  );
-  const intervalLabel = collectorInterval >= 60
-    ? `${Math.round(collectorInterval / 60)}m`
-    : `${Math.round(collectorInterval)}s`;
-  const collectorError = collector.last_error;
-  setTag(
-    els.telemetryHistoryTag,
-    storedCount
-      ? `${storedCount} / ${formatHistoryRange(state.telemetryHours)} / auto ${intervalLabel}`
-      : collectorEnabled
-        ? `Auto collecting / ${intervalLabel}`
-        : "Collection off",
-    collectorError ? "warn" : storedCount >= 2 || collectorEnabled ? "good" : "muted"
-  );
+  const collecting = collector.enabled ?? state.config?.telemetry_history?.enabled ?? true;
+  let note = "";
+  if (collector.last_error) {
+    note = "The last reading failed";
+  } else if (!collecting) {
+    note = "Recording is off";
+  } else if (Number(state.telemetryHistory?.count || 0) < 2) {
+    note = "Just started recording";
+  }
+  setText(els.telemetryHistoryTag, note);
+  els.telemetryHistoryTag.hidden = !note;
   document.querySelectorAll("[data-telemetry-hours]").forEach((button) => {
-    button.classList.toggle("is-active", Number(button.dataset.telemetryHours) === state.telemetryHours);
+    const active = Number(button.dataset.telemetryHours) === state.telemetryHours;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
   });
 
-  const markers = connectionMarkers();
-  renderLineChart(
-    els.rsrpTrendChart,
+  const shared = { hours: state.telemetryHours, markers: connectionMarkers(), group: "signal" };
+  const current = Array.isArray(state.overview?.radios) ? state.overview.radios : [];
+  const radioSeries = (metric) =>
+    [["nr", "5G"], ["lte", "LTE"]].map(([key, label]) => ({
+      label,
+      className: `trend--${key}`,
+      read: (point) => point.radios?.[key]?.metrics?.[metric],
+      rating: current
+        .find((radio) => radio.key === key && radio.active !== false)
+        ?.metrics?.find((item) => item.key === metric)?.rating,
+    }));
+  renderTrendChart(els.sinrTrendChart, points, radioSeries("sinr"), {
+    ...shared, unit: "dB", minSpan: 8, emptyText: "SINR appears when the gateway reports it.",
+  });
+  renderTrendChart(els.rsrpTrendChart, points, radioSeries("rsrp"), {
+    ...shared, unit: "dBm", minSpan: 8, emptyText: "RSRP appears after a gateway reading.",
+  });
+  renderTrendChart(els.cqiTrendChart, points, radioSeries("cqi"), {
+    ...shared, unit: "", minSpan: 5, emptyText: "CQI needs the gateway login.",
+  });
+  renderTrendChart(
+    els.scoreTrendChart,
     points,
-    [
-      { key: "lte", label: "4G LTE", className: "chart-series--lte", read: (point) => point.radios?.lte?.metrics?.rsrp },
-      { key: "nr", label: "5G NR", className: "chart-series--nr", read: (point) => point.radios?.nr?.metrics?.rsrp },
-    ],
-    { unit: "dBm", decimals: 0, markers, emptyText: "RSRP history will appear after two gateway samples." }
+    [{ label: "Score", className: "trend--nr", read: (point) => point.signal_score, rating: state.overview?.signal?.quality }],
+    { ...shared, unit: "%", minSpan: 12, emptyText: "The score appears after a gateway reading." }
   );
-  renderLineChart(
-    els.sinrTrendChart,
-    points,
-    [
-      { key: "lte", label: "4G LTE", className: "chart-series--lte", read: (point) => point.radios?.lte?.metrics?.sinr },
-      { key: "nr", label: "5G NR", className: "chart-series--nr", read: (point) => point.radios?.nr?.metrics?.sinr },
-    ],
-    { unit: "dB", decimals: 0, markers, emptyText: "SINR history will appear when the gateway exposes it." }
-  );
-  renderLineChart(
-    els.cqiTrendChart,
-    points,
-    [
-      { key: "lte", label: "4G LTE", className: "chart-series--lte", read: (point) => point.radios?.lte?.metrics?.cqi },
-      { key: "nr", label: "5G NR", className: "chart-series--nr", read: (point) => point.radios?.nr?.metrics?.cqi },
-    ],
-    { unit: "", decimals: 0, markers, emptyText: "CQI history needs the gateway login for advanced cell data." }
-  );
-  els.temperatureMetricCard.hidden = !hasTemperature;
   els.temperatureTrendPanel.hidden = !hasTemperature;
-  // Three charts sit in one row; a fourth (temperature) makes a 2x2 grid.
-  els.telemetryTrendGrid.classList.toggle("trend-grid--two", hasTemperature);
   if (hasTemperature) {
-    renderLineChart(
+    renderTrendChart(
       els.temperatureTrendChart,
       points,
-      [
-        { key: "temperature", label: "Gateway", className: "chart-series--thermal", read: (point) => point.system?.temperature_c },
-      ],
-      {
-        unit: "C",
-        decimals: 1,
-        markers,
-        better: null,
-        emptyText: "Temperature history will appear after two sensor samples.",
-      }
+      [{ label: "Gateway", className: "trend--nr", read: (point) => point.system?.temperature_c }],
+      { ...shared, group: "", unit: "C", decimals: 1, minSpan: 6, better: null, emptyText: "Temperature appears after a reading." }
     );
-  } else {
-    replaceChildren(els.temperatureTrendChart);
   }
+}
+
+// Draws at the container's own size so text stays readable at any width. A
+// hidden container has no width; the resize observer draws it once it shows.
+function renderTrendChart(container, points, seriesDefinitions, options) {
+  const width = Math.floor(container.clientWidth);
+  if (!width) {
+    return;
+  }
+  replaceChildren(container);
+  const series = seriesDefinitions
+    .map((definition) => ({
+      ...definition,
+      values: points
+        .map((point) => ({ time: new Date(point.observed_at).getTime(), value: definition.read(point) }))
+        .filter((item) => Number.isFinite(item.time) && isFiniteReading(item.value))
+        .filter((item) => !options.period || (item.time >= options.period.start && item.time <= options.period.end))
+        .map((item) => ({ time: item.time, value: Number(item.value) })),
+    }))
+    .filter((definition) => definition.values.length)
+    .map((definition) => {
+      const [now, best, worst] = chartLevels(definition.values, options.better);
+      return { ...definition, now, best, worst };
+    });
+  if (!series.length) {
+    container.append(emptyNode(options.emptyText));
+    return;
+  }
+
+  const format = (value) => formatChartNumber(value, options.decimals);
+  const single = series.length === 1;
+  container.append(trendValues(series, options, format));
+
+  const height = options.height || 112;
+  const margin = { top: 8, right: 6, bottom: 24, left: 2, ...options.inset };
+  const plotRight = width - margin.right;
+  const plotBottom = height - margin.bottom;
+  const allValues = series.flatMap((item) => item.values.map((entry) => entry.value));
+  const times = [...new Set(series.flatMap((item) => item.values.map((entry) => entry.time)))].sort((a, b) => a - b);
+  let low = Math.min(...allValues);
+  let high = Math.max(...allValues);
+  const padding = Math.max((high - low) * 0.1, (options.minSpan - (high - low)) / 2);
+  low -= padding;
+  high += padding;
+  let start = options.period?.start ?? times[0];
+  let end = options.period?.end ?? times[times.length - 1];
+  if (start === end) {
+    start -= 30000;
+    end += 30000;
+  }
+  const x = (time) => margin.left + ((time - start) / (end - start)) * (plotRight - margin.left);
+  const y = (value) => margin.top + ((high - value) / (high - low)) * (plotBottom - margin.top);
+
+  const svg = svgElement("svg", {
+    width,
+    height,
+    viewBox: `0 0 ${width} ${height}`,
+    role: "img",
+    tabindex: 0,
+    "aria-label": series
+      .map((item) =>
+        `${item.label}: ${[item.now, item.best, item.worst].map((level) => `${level.label} ${format(level.value)}`).join(", ")} ${options.unit}`.trim()
+      )
+      .join(". "),
+  });
+  const line = (x1, y1, x2, y2, className) => svgElement("line", { x1, y1, x2, y2, class: className });
+  svg.append(line(margin.left, plotBottom, plotRight, plotBottom, "trend-axis"));
+
+  for (const marker of options.markers || []) {
+    if (marker.time >= start && marker.time <= end) {
+      svg.append(line(x(marker.time), margin.top, x(marker.time), plotBottom, "trend-marker"));
+    }
+  }
+
+  const gap = options.sparse ? Infinity : trendGap(times);
+  for (const item of series) {
+    for (const [level, className] of [[item.now, "trend-now"], [item.best, "trend-best"], [item.worst, "trend-worst"]]) {
+      svg.append(line(margin.left, y(level.value), plotRight, y(level.value), `trend-level ${className} ${item.className}`));
+    }
+    for (const run of trendRuns(item.values, gap)) {
+      const path = run.map((entry, index) => `${index ? "L" : "M"}${x(entry.time).toFixed(1)} ${y(entry.value).toFixed(1)}`).join("");
+      const first = x(run[0].time).toFixed(1);
+      const last = x(run[run.length - 1].time).toFixed(1);
+      if (single) {
+        svg.append(svgElement("path", { d: `${path}L${last} ${plotBottom}L${first} ${plotBottom}Z`, class: `trend-area ${item.className}` }));
+      }
+      // A lone reading still shows, as the line's round cap.
+      svg.append(svgElement("path", { d: run.length > 1 ? path : `${path}h0`, class: `trend-line ${item.className}` }));
+    }
+    if (options.sparse && item.values.length <= 60) {
+      for (const entry of item.values) {
+        svg.append(svgElement("circle", { cx: x(entry.time), cy: y(entry.value), r: 3, class: `trend-point ${item.className}` }));
+      }
+    }
+    const latest = item.values[item.values.length - 1];
+    svg.append(svgElement("circle", { cx: x(latest.time), cy: y(latest.value), r: 4, class: `trend-dot ${item.className}` }));
+  }
+
+  const text = (value, textX, textY, anchor = "start") => {
+    const node = svgElement("text", { x: textX, y: textY, "text-anchor": anchor, class: "trend-label" });
+    node.textContent = value;
+    svg.append(node);
+  };
+  text(formatChartTime(start, options.hours), margin.left, height - 6);
+  text(formatChartTime(end, options.hours), plotRight, height - 6, "end");
+
+  const plot = document.createElement("div");
+  plot.className = "trend-plot";
+  plot.append(svg);
+  bindTrendReadout(container, plot, svg, { series, times, start, end, gap, x, y, format, options, width, top: margin.top, bottom: plotBottom });
+  container.append(plot);
+}
+
+function trendValues(series, options, format) {
+  const row = document.createElement("div");
+  row.className = "trend-values";
+  for (const item of series) {
+    const block = document.createElement("div");
+    if (series.length > 1) {
+      const name = document.createElement("span");
+      name.append(trendKey(item), ` ${item.label}`);
+      block.append(name);
+    }
+    const value = document.createElement("strong");
+    value.textContent = format(item.now.value);
+    if (options.unit) {
+      const unit = document.createElement("span");
+      unit.textContent = options.unit;
+      value.append(" ", unit);
+    }
+    block.append(value);
+    if (item.rating) {
+      block.append(ratingNode(humanize(item.rating), toneFromQuality(item.rating)));
+    }
+    const range = document.createElement("small");
+    range.className = "trend-range";
+    if (item.best.value === item.worst.value) {
+      range.textContent = "No change";
+    } else {
+      for (const [level, kind] of [[item.best, "best"], [item.worst, "worst"]]) {
+        const part = document.createElement("span");
+        const key = document.createElement("i");
+        key.className = `level-key level-key--${kind} ${item.className}`;
+        part.append(key, `${level.label} ${format(level.value)}`);
+        range.append(part);
+      }
+    }
+    block.append(range);
+    row.append(block);
+  }
+  return row;
+}
+
+function trendKey(item) {
+  const key = document.createElement("i");
+  key.className = `trend-key ${item.className}`;
+  return key;
+}
+
+// How long without a reading counts as missing data rather than a slow sample.
+function trendGap(times) {
+  const steps = times.slice(1).map((time, index) => time - times[index]).sort((a, b) => a - b);
+  return Math.max(5 * 60000, (steps[Math.floor(steps.length / 2)] || 0) * 4);
+}
+
+function trendRuns(values, gap) {
+  const runs = [];
+  for (const entry of values) {
+    const run = runs[runs.length - 1];
+    if (run && entry.time - run[run.length - 1].time <= gap) {
+      run.push(entry);
+    } else {
+      runs.push([entry]);
+    }
+  }
+  return runs;
+}
+
+// Charts drawn over the same period share one cursor.
+const cursorGroups = {};
+
+function joinCursor(group, container, showAt) {
+  if (group) {
+    cursorGroups[group] ??= new Map();
+    cursorGroups[group].set(container, showAt);
+  }
+}
+
+// A null time clears the other charts.
+function shareCursor(group, source, time) {
+  for (const [container, showAt] of cursorGroups[group] || []) {
+    if (container !== source) {
+      showAt(time);
+    }
+  }
+}
+
+// Hover, touch, or arrow keys read out the nearest sample.
+function bindTrendReadout(container, plot, svg, chart) {
+  const cursor = svgElement("line", { y1: chart.top, y2: chart.bottom, class: "trend-cursor" });
+  const dots = chart.series.map((item) => svgElement("circle", { r: 4, class: `trend-dot ${item.className}` }));
+  const group = svgElement("g", { visibility: "hidden" });
+  group.append(cursor, ...dots);
+  svg.append(group);
+  const tip = document.createElement("div");
+  tip.className = "trend-tip";
+  tip.hidden = true;
+  plot.append(tip);
+  let index = chart.times.length - 1;
+  const slack = (chart.end - chart.start) / 60;
+
+  const nearest = (time) =>
+    chart.times.reduce((best, at, position) =>
+      Math.abs(at - time) < Math.abs(chart.times[best] - time) ? position : best, 0);
+  const showAt = (time) => {
+    if (!Number.isFinite(time)) {
+      group.setAttribute("visibility", "hidden");
+      tip.hidden = true;
+      return;
+    }
+    index = nearest(time);
+    const sample = chart.times[index];
+    // Far from any reading, the cursor stands alone rather than borrow one.
+    const close = Math.abs(sample - time) <= slack;
+    const at = chart.x(close ? sample : time);
+    cursor.setAttribute("x1", at);
+    cursor.setAttribute("x2", at);
+    group.setAttribute("visibility", "visible");
+    replaceChildren(tip);
+    chart.series.forEach((item, position) => {
+      const entry = close ? item.values.find((value) => value.time === sample) : null;
+      dots[position].setAttribute("visibility", entry ? "inherit" : "hidden");
+      if (!entry) {
+        return;
+      }
+      dots[position].setAttribute("cx", at);
+      dots[position].setAttribute("cy", chart.y(entry.value));
+      const row = document.createElement("div");
+      const value = document.createElement("strong");
+      value.textContent = `${chart.format(entry.value)} ${chart.options.unit}`.trim();
+      row.append(value);
+      if (chart.series.length > 1) {
+        row.append(trendKey(item), item.label);
+      }
+      tip.append(row);
+    });
+    tip.hidden = !close;
+    if (!close) {
+      return;
+    }
+    const when = document.createElement("small");
+    when.textContent = formatDate(new Date(sample));
+    tip.append(when);
+    const step = (chart.end - chart.start) / chart.width;
+    for (const marker of chart.options.markers || []) {
+      if (Math.abs(marker.time - sample) <= step * 5) {
+        const note = document.createElement("small");
+        note.textContent = marker.label;
+        tip.append(note);
+      }
+    }
+    const left = at + 12 + tip.offsetWidth > chart.width ? at - 12 - tip.offsetWidth : at + 12;
+    tip.style.left = `${Math.max(0, left)}px`;
+  };
+  joinCursor(chart.options.group, container, showAt);
+
+  const show = (time) => {
+    showAt(time);
+    shareCursor(chart.options.group, container, time);
+  };
+  const hide = () => show(null);
+  const follow = (event) => {
+    const ratio = (event.clientX - svg.getBoundingClientRect().left - chart.x(chart.start)) /
+      (chart.x(chart.end) - chart.x(chart.start));
+    show(chart.start + clamp(ratio, 0, 1) * (chart.end - chart.start));
+  };
+  svg.addEventListener("pointermove", follow);
+  svg.addEventListener("pointerdown", follow);
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (step) {
+      event.preventDefault();
+      show(chart.times[tip.hidden ? index : clamp(index + step, 0, chart.times.length - 1)]);
+    } else if (event.key === "Escape") {
+      hide();
+    }
+  });
 }
 
 function speedTestUsageEstimate(cadence, profile) {
@@ -1127,41 +1599,6 @@ function speedTestRetentionDays() {
       state.config?.speed_test?.retention_days ||
       730
   );
-}
-
-function speedTestDefaultRange(cadence) {
-  return SPEED_TEST_DEFAULT_RANGE[cadence] || "1";
-}
-
-function speedTestRangeToDays(range) {
-  return range === "all" ? speedTestRetentionDays() : Number(range);
-}
-
-// Widen the history window to match the configured cadence, unless the reader
-// has already chosen a range themselves this session.
-async function applySpeedTestDefaultRange() {
-  if (state.speedTestRangePinned) {
-    return;
-  }
-  const cadence =
-    state.speedTestStatus?.cadence || state.config?.speed_test?.cadence;
-  if (!cadence) {
-    return;
-  }
-  let range = speedTestDefaultRange(cadence);
-  let days = speedTestRangeToDays(range);
-  if (!Number.isFinite(days)) {
-    return;
-  }
-  const retentionDays = speedTestRetentionDays();
-  if (days > retentionDays) {
-    range = "all";
-    days = retentionDays;
-  }
-  if (range === state.speedTestRange) {
-    return;
-  }
-  await refreshSpeedTestHistory(days, range);
 }
 
 function formatRetention(days) {
@@ -1241,9 +1678,7 @@ function renderSpeedTestSchedulePreview() {
 function renderSpeedTests() {
   const status = state.speedTestStatus || {};
   const history = state.speedTestHistory || {};
-  const points = Array.isArray(history.points) ? history.points : [];
-  const successful = points.filter((point) => point.success);
-  const latest = successful.length ? successful[successful.length - 1] : null;
+  const latest = latestSpeedTest();
   const cadence = status.cadence || state.config?.speed_test?.cadence || "disabled";
   const profileKey = status.profile?.key || state.config?.speed_test?.profile || "gentle";
   const cadenceLabels = {
@@ -1277,46 +1712,30 @@ function renderSpeedTests() {
   setText(
     els.speedTestProfileLabel,
     perRunBytes
-      ? `${profileLabel} profile \u00b7 ${formatDataSize(perRunBytes)} per test`
-      : `${profileLabel} profile`,
+      ? `${profileLabel} test, ${formatDataSize(perRunBytes)} each`
+      : `${profileLabel} test`,
   );
 
-  setText(els.speedMetric, formatSpeedResult(latest?.download_mbps));
-  setTone(els.speedMetric, latest ? "info" : "muted");
-  setText(
-    els.speedDetail,
-    latest
-      ? `${formatSpeedResult(latest.upload_mbps)} up, ${formatDate(latest.observed_at)}`
-      : "No recent test"
-  );
-  setText(els.speedTestDownload, formatSpeedResult(latest?.download_mbps));
-  setText(els.speedTestUpload, formatSpeedResult(latest?.upload_mbps));
-  setText(els.speedTestLatency, formatMillisecondResult(latest?.latency_ms));
-  setText(els.speedTestDataUsed, formatDataSize(history.total_bytes || 0));
-  setText(
-    els.speedTestDownloadDetail,
-    latest ? `Measured ${formatDate(latest.observed_at)}` : "No samples yet"
-  );
+  setReading(els.speedTestDownload, formatSpeedResult(latest?.download_mbps));
+  setReading(els.speedTestUpload, formatSpeedResult(latest?.upload_mbps));
+  setReading(els.speedTestLatency, formatMillisecondResult(latest?.latency_ms));
+  const range = historyRangeText();
+  setText(els.speedTestDownloadDetail, latest ? `Measured ${formatDate(latest.observed_at)}` : `No tests in ${range}`);
   setText(
     els.speedTestUploadDetail,
-    history.averages?.upload_mbps != null
-      ? `${formatSpeedResult(history.averages.upload_mbps)} average`
-      : "No samples yet"
+    history.averages?.upload_mbps != null ? `${formatSpeedResult(history.averages.upload_mbps)} average` : ""
   );
   setText(
     els.speedTestLatencyDetail,
-    latest?.jitter_ms != null ? `${formatMillisecondResult(latest.jitter_ms)} jitter` : "Idle sample"
+    latest?.jitter_ms != null ? `${formatMillisecondResult(latest.jitter_ms)} jitter` : ""
   );
+  const completed = Number(history.successful_count || 0);
+  const failed = Number(history.failed_count || 0);
   setText(
     els.speedTestDataDetail,
-    `${history.successful_count || 0} completed, ${history.failed_count || 0} failed; keep ${formatRetention(speedTestRetentionDays())}`
+    `${completed} test${completed === 1 ? "" : "s"} in ${range}${failed ? `, plus ${failed} that failed` : ""}, ` +
+      `using ${formatDataSize(history.total_bytes || 0)}. Results are kept for ${formatRetention(speedTestRetentionDays())}.`
   );
-  document.querySelectorAll("[data-speedtest-days]").forEach((button) => {
-    button.classList.toggle(
-      "is-active",
-      button.dataset.speedtestDays === state.speedTestRange
-    );
-  });
 
   if (document.activeElement !== els.speedTestCadence) {
     els.speedTestCadence.value = cadence;
@@ -1344,47 +1763,23 @@ function renderSpeedTests() {
   );
   renderSpeedTestSchedulePreview();
 
-  renderLineChart(
-    els.speedTestTrendChart,
-    successful,
-    [
-      {
-        key: "download",
-        label: "Download",
-        className: "chart-series--download",
-        read: (point) => point.download_mbps,
-      },
-      {
-        key: "upload",
-        label: "Upload",
-        className: "chart-series--upload",
-        read: (point) => point.upload_mbps,
-      },
-    ],
-    {
-      unit: "Mbps",
-      decimals: 1,
-      historyHours: Number(history.range_days || state.speedTestDays) * 24,
-      markers: connectionMarkers(),
-      emptyText: "Run a test or enable a schedule to begin speed history.",
-    }
-  );
+  renderSpeedChart();
 
   // Averages per radio connection: the comparison that tells whether a mode
   // or band change actually moved throughput.
   replaceChildren(els.speedTestConnections);
   const connections = Array.isArray(history.connections) ? history.connections : [];
-  els.speedTestConnections.hidden = !connections.length;
+  els.speedConnectionsBlock.hidden = !connections.length;
   for (const group of connections) {
-    const item = document.createElement("article");
-    item.className = "daypart-item";
+    const item = document.createElement("div");
+    item.className = "reading reading--text";
     const label = document.createElement("span");
     label.textContent = group.label;
     const value = document.createElement("strong");
-    value.textContent = `${Number(group.download_mbps).toFixed(0)} down / ${Number(group.upload_mbps).toFixed(0)} up`;
+    value.textContent = `${Number(group.download_mbps).toFixed(0)} down, ${Number(group.upload_mbps).toFixed(0)} up`;
     const count = document.createElement("small");
     count.textContent = `${group.count} sample${group.count === 1 ? "" : "s"}${
-      group.count < 5 ? " · too few to compare yet" : ""
+      group.count < 5 ? ", too few to compare yet" : ""
     }`;
     item.append(label, value, count);
     els.speedTestConnections.append(item);
@@ -1393,13 +1788,13 @@ function renderSpeedTests() {
   replaceChildren(els.speedTestDayparts);
   const dayparts = Array.isArray(history.dayparts) ? history.dayparts : [];
   for (const part of dayparts) {
-    const item = document.createElement("article");
-    item.className = "daypart-item";
+    const item = document.createElement("div");
+    item.className = "reading reading--text";
     const label = document.createElement("span");
     label.textContent = part.label;
     const value = document.createElement("strong");
     value.textContent = part.count
-      ? `${Number(part.download_mbps).toFixed(0)} down / ${Number(part.upload_mbps).toFixed(0)} up`
+      ? `${Number(part.download_mbps).toFixed(0)} down, ${Number(part.upload_mbps).toFixed(0)} up`
       : "No sample";
     const count = document.createElement("small");
     count.textContent = part.count ? `${part.count} sample${part.count === 1 ? "" : "s"}` : "Waiting";
@@ -1408,6 +1803,53 @@ function renderSpeedTests() {
   }
   if (!dayparts.length) {
     els.speedTestDayparts.append(emptyNode("Daypart averages will appear as scheduled tests rotate."));
+  }
+}
+
+// Shares the timeline's period and cursor, so a slow test lines up with what
+// was going on at the time.
+function renderSpeedChart() {
+  const plot = els.connectionTimeline.querySelector(".timeline-plot");
+  const range = state.timelineRange;
+  if (!plot || !range) {
+    return;
+  }
+  const points = Array.isArray(state.speedTestHistory?.points) ? state.speedTestHistory.points : [];
+  const outer = els.speedTestTrendChart.getBoundingClientRect();
+  const inner = plot.getBoundingClientRect();
+  renderTrendChart(
+    els.speedTestTrendChart,
+    points.filter((point) => point.success),
+    [
+      { label: "Download", className: "trend--nr", read: (point) => point.download_mbps },
+      { label: "Upload", className: "trend--lte", read: (point) => point.upload_mbps },
+    ],
+    {
+      unit: "Mbps",
+      height: 150,
+      minSpan: 10,
+      sparse: true,
+      hours: state.historyDays * 24,
+      period: { start: range.start, end: range.start + range.span },
+      inset: { left: Math.max(4, inner.left - outer.left), right: Math.max(4, outer.right - inner.right) },
+      group: "history",
+      emptyText: `No speed tests in ${historyRangeText()}.`,
+    }
+  );
+}
+
+function historyRangeText() {
+  return state.historyDays === 365 ? "the last year" : `the last ${state.historyDays} days`;
+}
+
+// A figure with its unit set smaller beside it.
+function setReading(element, text) {
+  const [, number, unit] = /^(-?[\d.,]+)\s+(\S+)$/.exec(text) || [];
+  setText(element, number || text);
+  if (unit) {
+    const node = document.createElement("span");
+    node.textContent = unit;
+    element.append(" ", node);
   }
 }
 
@@ -1427,16 +1869,14 @@ function connectionMarkers() {
     .filter((marker) => Number.isFinite(marker.time));
 }
 
-function renderConnectionStability() {
+function renderHistory() {
   const history = state.connectionHistory;
-  document.querySelectorAll("[data-stability-days]").forEach((button) => {
-    button.classList.toggle(
-      "is-active",
-      Number(button.dataset.stabilityDays) === state.connectionDays
-    );
+  document.querySelectorAll("[data-history-days]").forEach((button) => {
+    const active = Number(button.dataset.historyDays) === state.historyDays;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
   });
   if (!history) {
-    setTag(els.stabilityTag, "Loading", "muted");
     return;
   }
 
@@ -1451,27 +1891,20 @@ function renderConnectionStability() {
             current.bands,
             current.site ? `site ${current.site}` : "",
           ],
-          " · "
+          ", "
         )
       : "Current connection unknown"
   );
 
-  const rangeLabel = `${history.range_days} days`;
   const unrequested = Number(history.unrequested_restart_count || 0);
   const outageCount = Number(outages.count || 0);
-  setTag(
-    els.stabilityTag,
-    outageCount || unrequested
-      ? `${outageCount} outage${outageCount === 1 ? "" : "s"}, ${unrequested} restart${unrequested === 1 ? "" : "s"}`
-      : "Stable",
-    outageCount || unrequested ? "warn" : "good"
-  );
-
-  setText(els.outageCount, String(outageCount));
+  const rangeLabel = history.range_days === 365 ? "the last year" : `the last ${history.range_days} days`;
   setText(
-    els.outageCountDetail,
-    `${formatOutageDuration(outages.total_seconds || 0)} offline in ${rangeLabel}`
+    els.historyHeadline,
+    `${outageCount || "No"} outage${outageCount === 1 ? "" : "s"} in ${rangeLabel}`
   );
+  setText(els.outageTotal, outageCount ? formatOutageDuration(outages.total_seconds || 0) : "None");
+  setText(els.outageTotalDetail, outageCount ? "All outages together" : "");
   setText(
     els.outageMedian,
     outages.median_seconds != null ? formatOutageDuration(outages.median_seconds) : "--"
@@ -1480,7 +1913,7 @@ function renderConnectionStability() {
     els.outageMedianDetail,
     outages.longest_seconds != null
       ? `Longest ${formatOutageDuration(outages.longest_seconds)}; measured to ${outages.resolution_seconds} s`
-      : "No outages in range"
+      : ""
   );
   setText(els.restartCount, String(history.restart_count || 0));
   setText(
@@ -1489,14 +1922,14 @@ function renderConnectionStability() {
       ? `${unrequested} not requested by this app`
       : history.restart_count
         ? "All requested by this app"
-        : "None in range"
+        : ""
   );
   const changes = Array.isArray(history.changes) ? history.changes : [];
   const lastChange = changes.find((event) => event.kind === "connection_changed");
   setText(els.connectionChangeCount, String(history.change_count || 0));
   setText(
     els.connectionChangeDetail,
-    lastChange ? `Last ${formatDate(lastChange.timestamp)}` : "No handovers in range"
+    lastChange ? `Last ${formatDate(lastChange.timestamp)}` : ""
   );
 
   renderIpv6Summary(history.ipv6);
@@ -1506,12 +1939,12 @@ function renderConnectionStability() {
     renderOutageBreakdown(outages);
   }
   renderConnectionTimeline();
+  renderSpeedChart();
 }
 
 function renderIpv6Summary(ipv6) {
   const reported = Boolean(ipv6?.reported);
   els.ipv6Card.hidden = !reported;
-  els.ipv6Card.closest(".stability-summary-grid")?.classList.toggle("has-ipv6", reported);
   if (!reported) {
     return;
   }
@@ -1528,7 +1961,7 @@ function renderIpv6Summary(ipv6) {
         prefixChanges ? `${prefixChanges} prefix change${prefixChanges === 1 ? "" : "s"}` : "",
         ipv6.checked_at ? `checked ${formatRelative(Date.parse(ipv6.checked_at))}` : "",
       ],
-      " · "
+      ", "
     )
   );
   els.ipv6Card.title = ipv6.public_prefix ? `Current prefix ${ipv6.public_prefix}` : "";
@@ -1778,14 +2211,14 @@ function renderConnectionTimeline() {
   const days = (end - start) / 86_400_000;
   const plotWidth = Math.max(120, container.clientWidth - 80);
   const labelEvery =
-    [1, 2, 3, 5, 7, 10, 14].find((step) => days / step <= plotWidth / 64) || 14;
+    [1, 2, 3, 5, 7, 10, 14, 30, 60].find((step) => days / step <= plotWidth / 64) || 90;
   const midnight = new Date(start);
   midnight.setHours(24, 0, 0, 0);
   for (let day = 0, tick = midnight.getTime(); tick < end; day += 1) {
-    const line = document.createElement("i");
-    line.style.left = position(tick);
-    grid.append(line);
     if (day % labelEvery === 0) {
+      const line = document.createElement("i");
+      line.style.left = position(tick);
+      grid.append(line);
       const label = document.createElement("span");
       label.style.left = position(tick);
       label.textContent = new Date(tick).toLocaleDateString([], { month: "short", day: "numeric" });
@@ -1817,7 +2250,7 @@ function renderConnectionTimeline() {
       const bar = document.createElement("span");
       bar.className = item.type === "ipv6_outage" ? "timeline-outage timeline-outage--ipv6" : "timeline-outage";
       bar.dataset.key = item.key;
-      bar.style.left = position(item.time);
+      bar.style.left = `min(${position(item.time)}, calc(100% - 10px))`;
       bar.style.width = `${((item.end - item.time) / (end - start)) * 100}%`;
       bar.title = `${type.title}, ${formatOutageDuration(item.outage.duration_seconds)}: ${formatDate(new Date(item.time))}`;
       internetLane.append(bar);
@@ -1847,6 +2280,10 @@ function renderConnectionTimeline() {
     visible[visible.length - 1] ||
     null;
   selectTimelineItem(selected?.key ?? null);
+  joinCursor("history", container, (time) => {
+    const current = state.timelineVisible.find((item) => item.key === state.timelineSelectedKey);
+    positionTimelineCursor(time ?? current?.time);
+  });
 }
 
 // Stack icons that would overlap into up to three rows; beyond that they
@@ -1942,6 +2379,7 @@ function scrubTimeline(clientX, forcedKey) {
     );
   }
   positionTimelineCursor(forcedKey ? nearest.time : time);
+  shareCursor("history", els.connectionTimeline, forcedKey ? nearest.time : time);
   if (nearest.key !== state.timelineSelectedKey) {
     selectTimelineItem(nearest.key, { moveCursor: false });
   }
@@ -1959,6 +2397,7 @@ function bindTimeline() {
       (item) => item.key === state.timelineSelectedKey
     );
     positionTimelineCursor(selected?.time);
+    shareCursor("history", timeline, null);
   };
   timeline.addEventListener("pointerdown", (event) => {
     if (!state.timelineVisible?.length || event.button > 0) {
@@ -2271,160 +2710,6 @@ function currentTelemetryPoint() {
   };
 }
 
-function renderLineChart(container, points, seriesDefinitions, options) {
-  replaceChildren(container);
-  const series = seriesDefinitions
-    .map((definition) => ({
-      ...definition,
-      values: points
-        .map((point) => {
-          const rawValue = definition.read(point);
-          return {
-            time: new Date(point.observed_at).getTime(),
-            value: isFiniteReading(rawValue) ? Number(rawValue) : NaN,
-          };
-        })
-        .filter((item) => Number.isFinite(item.time) && Number.isFinite(item.value)),
-    }))
-    .filter((definition) => definition.values.length)
-    .map((definition) => ({
-      ...definition,
-      levels: chartLevels(definition.values, options.better),
-    }));
-  if (!series.length) {
-    container.append(emptyNode(options.emptyText));
-    return;
-  }
-
-  const legend = document.createElement("div");
-  legend.className = "chart-legend";
-  for (const definition of series) {
-    const item = document.createElement("span");
-    item.className = `chart-legend-series ${definition.className}`;
-    const name = document.createElement("strong");
-    name.textContent = definition.label;
-    item.append(document.createElement("i"), name);
-    for (const level of definition.levels) {
-      const key = document.createElement("span");
-      key.className = `chart-level-key chart-level-key--${level.kind}`;
-      key.append(
-        document.createElement("b"),
-        `${level.label} ${formatChartNumber(level.value, options.decimals)}`,
-      );
-      item.append(key);
-    }
-    legend.append(item);
-  }
-
-  const width = 720;
-  const height = 230;
-  const margin = { top: 14, right: 18, bottom: 36, left: 54 };
-  const plotWidth = width - margin.left - margin.right;
-  const plotHeight = height - margin.top - margin.bottom;
-  const allValues = series.flatMap((definition) => definition.values.map((item) => item.value));
-  const allTimes = series.flatMap((definition) => definition.values.map((item) => item.time));
-  let minValue = Math.min(...allValues);
-  let maxValue = Math.max(...allValues);
-  const valuePadding = Math.max((maxValue - minValue) * 0.12, options.decimals ? 1.5 : 3);
-  minValue -= valuePadding;
-  maxValue += valuePadding;
-  let minTime = Math.min(...allTimes);
-  let maxTime = Math.max(...allTimes);
-  if (minTime === maxTime) {
-    minTime -= 30000;
-    maxTime += 30000;
-  }
-  const x = (time) => margin.left + ((time - minTime) / (maxTime - minTime)) * plotWidth;
-  const y = (value) => margin.top + ((maxValue - value) / (maxValue - minValue)) * plotHeight;
-
-  const svg = svgElement("svg", {
-    viewBox: `0 0 ${width} ${height}`,
-    role: "img",
-    "aria-label": `${series.map((item) => item.label).join(" and ")} ${options.unit} history`,
-  });
-  svg.classList.add("line-chart");
-  const title = svgElement("title");
-  title.textContent = `${series.map((item) => item.label).join(" and ")} history`;
-  svg.append(title);
-
-  for (let index = 0; index <= 4; index += 1) {
-    const ratio = index / 4;
-    const gridY = margin.top + ratio * plotHeight;
-    svg.append(svgElement("line", { x1: margin.left, y1: gridY, x2: width - margin.right, y2: gridY, class: "chart-grid-line" }));
-    const label = svgElement("text", { x: margin.left - 9, y: gridY + 4, class: "chart-axis-label", "text-anchor": "end" });
-    label.textContent = formatChartNumber(maxValue - ratio * (maxValue - minValue), options.decimals);
-    svg.append(label);
-  }
-
-  const timeLabels = [minTime, minTime + (maxTime - minTime) / 2, maxTime];
-  timeLabels.forEach((time, index) => {
-    const label = svgElement("text", {
-      x: x(time),
-      y: height - 10,
-      class: "chart-axis-label",
-      "text-anchor": index === 0 ? "start" : index === 2 ? "end" : "middle",
-    });
-    label.textContent = formatChartTime(time, options.historyHours ?? state.telemetryHours);
-    svg.append(label);
-  });
-
-  for (const marker of options.markers || []) {
-    if (marker.time < minTime || marker.time > maxTime) {
-      continue;
-    }
-    const markerX = x(marker.time);
-    const span = { x1: markerX, y1: margin.top, x2: markerX, y2: margin.top + plotHeight };
-    const group = svgElement("g", { class: `chart-marker chart-marker--${marker.tone}` });
-    const markerTitle = svgElement("title");
-    markerTitle.textContent = `${formatDate(new Date(marker.time))}: ${marker.label}`;
-    // The visible line is a hairline; a wider transparent twin carries the
-    // tooltip so it can actually be hovered.
-    group.append(
-      markerTitle,
-      svgElement("line", { ...span, class: "chart-marker-line" }),
-      svgElement("line", { ...span, class: "chart-marker-hit" })
-    );
-    svg.append(group);
-  }
-
-  // Level lines go beneath every series so none of them hides a reading.
-  for (const definition of series) {
-    for (const level of definition.levels) {
-      const levelY = y(level.value);
-      svg.append(
-        svgElement("line", {
-          x1: margin.left,
-          y1: levelY,
-          x2: width - margin.right,
-          y2: levelY,
-          class: `chart-level chart-level--${level.kind} ${definition.className}`,
-        })
-      );
-    }
-  }
-
-  for (const definition of series) {
-    const path = definition.values
-      .map((item, index) => `${index ? "L" : "M"} ${x(item.time).toFixed(2)} ${y(item.value).toFixed(2)}`)
-      .join(" ");
-    const line = svgElement("path", { d: path, class: `chart-series ${definition.className}` });
-    svg.append(line);
-    const latest = definition.values[definition.values.length - 1];
-    const marker = svgElement("circle", {
-      cx: x(latest.time),
-      cy: y(latest.value),
-      r: 4.5,
-      class: `chart-latest ${definition.className}`,
-    });
-    const markerTitle = svgElement("title");
-    markerTitle.textContent = `${definition.label}: ${formatChartNumber(latest.value, options.decimals)} ${options.unit}`;
-    marker.append(markerTitle);
-    svg.append(marker);
-  }
-
-  container.append(legend, svg);
-}
-
 // The reference levels drawn across a chart for one series: the latest reading
 // and the range's best and worst. better is "higher", "lower", or null for a
 // reading like temperature where neither end is better, which gets High/Low.
@@ -2459,10 +2744,6 @@ function formatChartTime(timestamp, hours) {
     return date.toLocaleDateString([], { month: "short", day: "numeric" });
   }
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
-
-function formatHistoryRange(hours) {
-  return hours === 168 ? "7 days" : `${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
 function hasDisplayValue(value) {
@@ -2528,17 +2809,11 @@ function wifiEmptyText() {
   return "No Wi-Fi data returned by the gateway yet.";
 }
 
+// The name, radio switch, and device count are already on the panel.
 function wifiDetailData() {
-  const overviewWifi = state.overview?.wifi || {};
-  const wifi = state.wifi || {};
-  return {
-    ...overviewWifi,
-    ssid: wifi.ssid || overviewWifi.ssid,
-    radio_enabled: typeof wifi.radio_enabled === "boolean" ? wifi.radio_enabled : undefined,
-    broadcast_enabled:
-      typeof wifi.broadcast_enabled === "boolean" ? wifi.broadcast_enabled : undefined,
-    clients: state.clients?.count ?? overviewWifi.clients,
-  };
+  const { ssid, radio_enabled, clients, ...rest } = state.overview?.wifi || {};
+  const broadcast = state.wifi?.broadcast_enabled;
+  return typeof broadcast === "boolean" ? { ...rest, broadcast_enabled: broadcast } : rest;
 }
 
 function renderDetailList(container, data, emptyText) {
@@ -2628,8 +2903,7 @@ function renderRestartSchedule() {
       : `These restarts will be skipped. ${NO_LOGIN_TEXT}`;
   }
   setText(els.restartScheduleDetail, detail);
-  els.nextRestartNote.hidden = !next;
-  setText(els.nextRestartNote, next ? `Next scheduled restart: ${when}` : "");
+  setText(els.nextRestartNote, when || "Not scheduled");
 }
 
 function renderWifiControls() {
@@ -2648,56 +2922,60 @@ function renderClients() {
   const devices = state.clients?.devices || [];
   const count = state.clients?.count ?? devices.length;
   const reached = state.clients?.reached_count || 0;
-  setTag(
+  setText(
     els.clientCountTag,
-    `${count} ${count === 1 ? "device" : "devices"}${reached ? ` + ${reached} via IPv6` : ""}`,
-    count ? "info" : "muted"
+    `${count} ${count === 1 ? "device" : "devices"}${reached ? `, and ${reached} seen through IPv6` : ""}`
   );
-  replaceChildren(els.clientTableBody);
-
+  replaceChildren(els.clientList);
+  els.hidePrivacyRow.hidden = !devices.some((device) =>
+    (device.ipv6_addresses || []).some((entry) => entry.kind === "random")
+  );
   if (!devices.length) {
-    addEmptyTableRow(els.clientTableBody, 7, clientsEmptyText());
+    els.clientList.append(emptyNode(clientsEmptyText()));
     return;
   }
 
   const hidePrivacy = els.hidePrivacyAddresses.checked;
   for (const device of devices) {
-    const identification = device.identification || {};
+    const guess = device.identification || {};
     const through = device.reached_through;
-    const name = device.hostname || identification.name || "Unknown device";
-    const row = document.createElement("tr");
-    if (through) {
-      row.className = "client-row--reached";
-    }
-    row.append(
-      tableCell(through ? reachedNameNode(name, through) : name),
-      tableCell(device.ip_address || (through ? "—" : "Unknown")),
-      tableCell(ipv6ListNode(device.ipv6_addresses || [], hidePrivacy)),
-      tableCell(device.mac_address || "Unknown"),
-      tableCell(
-        compactJoin([device.interface, device.band || device.ssid], " / ") ||
-          (through ? "Through another device" : "Unknown")
-      ),
-      // A locally administered MAC (randomized for privacy, or virtual) has no
-      // vendor registration to look up, so say why instead of "Unknown".
-      tableCell(device.vendor || (device.mac_randomized ? "Randomized MAC" : "Unknown")),
-      tableCell(deviceGuessNode(identification))
-    );
-    els.clientTableBody.append(row);
-  }
-}
+    const name = device.hostname || guess.name || "Unknown device";
+    const row = document.createElement("div");
+    row.className = "row device";
 
-// A device found only because one of its EUI-64 addresses showed up on another
-// gateway entry: name it, and say which entry it was seen through.
-function reachedNameNode(name, through) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "device-guess";
-  const label = document.createElement("strong");
-  label.textContent = name;
-  const note = document.createElement("small");
-  note.textContent = `Reached through ${through.hostname || through.ip_address || through.mac_address || "another device"}`;
-  wrapper.append(label, note);
-  return wrapper;
+    const identity = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = name;
+    const about = document.createElement("small");
+    const confidence = Math.round(Number(guess.confidence || 0) * 100);
+    about.textContent = through
+      ? `Reached through ${through.hostname || through.ip_address || through.mac_address || "another device"}`
+      : compactJoin([
+          guess.name && guess.name !== name ? `Probably ${guess.name} (${confidence}%)` : "",
+          // A locally administered MAC (randomized for privacy, or virtual)
+          // has no maker to look up, so say why.
+          device.vendor || (device.mac_randomized ? "Randomized MAC" : ""),
+        ], ", ");
+    identity.append(title, about);
+
+    const link = document.createElement("span");
+    link.textContent =
+      compactJoin([device.interface, device.band || device.ssid], ", ") ||
+      (through ? "Through another device" : "Connection unknown");
+
+    const addresses = document.createElement("div");
+    addresses.className = "device-addresses";
+    for (const address of [device.ip_address, device.mac_address].filter(Boolean)) {
+      const line = document.createElement("code");
+      line.textContent = address;
+      addresses.append(line);
+    }
+    if (device.ipv6_addresses?.length) {
+      addresses.append(ipv6ListNode(device.ipv6_addresses, hidePrivacy));
+    }
+    row.append(identity, link, addresses);
+    els.clientList.append(row);
+  }
 }
 
 function ipv6ListNode(addresses, hidePrivacy) {
@@ -2764,18 +3042,6 @@ function clientsEmptyText() {
     return "Connected-device data is not available yet.";
   }
   return "The gateway reported no connected devices.";
-}
-
-function deviceGuessNode(identification) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "device-guess";
-  const name = document.createElement("strong");
-  name.textContent = identification.name || "Unknown device";
-  const confidence = document.createElement("small");
-  const value = Number(identification.confidence || 0);
-  confidence.textContent = `${Math.round(value * 100)}% confidence`;
-  wrapper.append(name, confidence);
-  return wrapper;
 }
 
 function renderTowerMapSummary() {
@@ -3125,7 +3391,7 @@ function ensureLeafletMap(container) {
 }
 
 function isMapViewVisible() {
-  const panel = document.querySelector('[data-view-panel="signal"]');
+  const panel = document.querySelector('[data-view-panel="aim"]');
   return Boolean(panel?.classList.contains("is-active") && isElementRenderable(els.towerMap));
 }
 
@@ -3390,7 +3656,7 @@ function stopAiming() {
 async function pollAimSignal() {
   // The timer is stopped on hide and on leaving the view, so this is only a
   // guard against a poll already in flight when either happens.
-  if (document.hidden || state.activeView !== "signal") {
+  if (document.hidden || state.activeView !== "aim") {
     return;
   }
 
@@ -3500,18 +3766,8 @@ function renderAim() {
   }
 
   const signal = snapshot.signal || {};
-  const score = Number.isFinite(signal.score) ? signal.score : 0;
-  const quality = signal.quality || "Unknown";
-
-  els.aimMeter.style.setProperty("--score", String(Math.max(0, Math.min(100, score))));
-  els.aimMeter.dataset.rating = toneFromQuality(quality);
   setText(els.aimMeterValue, Number.isFinite(signal.score) ? `${signal.score}%` : "--");
-  setText(els.aimMeterLabel, quality);
-  setText(
-    els.aimSummary,
-    "Move or rotate the gateway and watch the lines respond. Each chart shows the last " +
-      "5 minutes, with dashed lines at the best and worst readings this session.",
-  );
+  setText(els.aimMeterLabel, signal.quality ? `${signal.quality.toLowerCase()} signal` : "no signal reading");
 
   const observed = new Date(snapshot.observed_at);
   setText(
@@ -3552,29 +3808,56 @@ function renderAimMetrics() {
 function aimMetricCard(key, row, entry) {
   const metric = row?.metric;
   const item = document.createElement("article");
-  item.className = "mini-metric aim-metric";
-  if (metric) {
-    item.classList.add(`mini-metric--${toneFromQuality(metric.rating)}`);
-  }
+  item.className = "aim-metric";
 
-  const label = document.createElement("span");
-  label.textContent = metric
-    ? `${row.radio.label} ${metric.label || humanize(metric.key)}`
-    : entry.label;
+  const technical = metric ? `${row.radio.label} ${metric.label || humanize(metric.key)}` : entry.label;
+  const label = document.createElement("h2");
+  const plain = SIGNAL_NAMES[key.split(":")[1]];
+  label.textContent = plain || technical;
+  if (plain) {
+    const small = document.createElement("small");
+    small.textContent = technical;
+    label.append(" ", small);
+  }
 
   const reading = document.createElement("div");
-  reading.className = "aim-metric-reading";
+  reading.className = "aim-reading";
   const value = document.createElement("strong");
-  value.textContent = metric ? metric.display || formatValue(metric.value) : "--";
-  const note = document.createElement("small");
-  note.textContent = metric ? humanize(metric.rating || "") : "Not reported";
-  reading.append(value, note);
+  setReading(value, metric ? metric.display || formatValue(metric.value) : "--");
+  reading.append(
+    value,
+    metric ? ratingNode(humanize(metric.rating || ""), toneFromQuality(metric.rating)) : ratingNode("Not reported", "muted")
+  );
 
-  item.append(label, reading, aimSparkline(entry, key));
+  item.append(label, reading);
   if (entry) {
-    item.append(aimSparkLegend(entry));
+    item.append(aimRange(entry));
   }
+  item.append(aimSparkline(entry, key));
   return item;
+}
+
+// Where the current reading sits between the session's worst and best.
+function aimRange(entry) {
+  const box = document.createElement("div");
+  box.className = "aim-range";
+  const track = document.createElement("div");
+  const spread = entry.best - entry.worst;
+  if (Number.isFinite(entry.current)) {
+    const now = document.createElement("i");
+    now.style.left = `${spread ? ((entry.current - entry.worst) / spread) * 100 : 50}%`;
+    track.append(now);
+  }
+  box.append(track);
+  const ends = spread
+    ? [`Worst ${formatAimNumber(entry.worst, "")}`, `Best ${formatAimNumber(entry.best, "")}`]
+    : ["No change yet"];
+  for (const text of ends) {
+    const end = document.createElement("span");
+    end.textContent = text;
+    box.append(end);
+  }
+  return box;
 }
 
 function aimSparkline(entry, key) {
@@ -3635,28 +3918,6 @@ function aimSparkline(entry, key) {
   return box;
 }
 
-function aimSparkLegend(entry) {
-  const legend = document.createElement("div");
-  legend.className = "aim-spark-legend";
-  const keys = [
-    ["now", "Now", entry.current],
-    ["best", "Best", entry.best],
-    ["worst", "Worst", entry.worst],
-  ];
-  for (const [kind, text, value] of keys) {
-    const key = document.createElement("span");
-    key.className = `aim-key aim-key--${kind}`;
-    const label = document.createElement("span");
-    label.className = "aim-key-label";
-    label.append(document.createElement("i"), text);
-    const reading = document.createElement("b");
-    reading.textContent = formatAimNumber(value, "");
-    key.append(label, reading);
-    legend.append(key);
-  }
-  return legend;
-}
-
 function setAimStatus(message, tone) {
   setText(els.aimStatusMessage, message || "");
   els.aimStatusMessage.className = "message";
@@ -3670,25 +3931,25 @@ function renderProbes() {
   setText(
     els.latestCheckLabel,
     checkedAt
-      ? `Checked ${formatRelative(Date.parse(checkedAt))} · runs automatically every ${state.config?.check_interval_seconds || 20} s`
+      ? `Checked ${formatRelative(Date.parse(checkedAt))}, every ${state.config?.check_interval_seconds || 20} s`
       : "Waiting for the first check"
   );
-  replaceChildren(els.probeTableBody);
+  replaceChildren(els.probeList);
   const probes = state.status?.last_probe_results || [];
   if (!probes.length) {
-    addEmptyTableRow(els.probeTableBody, 4, "No probe results yet.");
+    els.probeList.append(emptyNode("No check results yet."));
     return;
   }
 
   for (const probe of probes) {
-    const row = document.createElement("tr");
-    row.append(
-      tableCell(cleanUrl(probe.url)),
-      tableCell(statusBadge(probe.success, probe.status_code)),
-      tableCell(formatLatency(probe.latency_ms)),
-      tableCell(probe.error || probe.status_code || "OK")
-    );
-    els.probeTableBody.append(row);
+    const row = document.createElement("div");
+    row.className = "row";
+    const name = document.createElement("strong");
+    name.textContent = cleanUrl(probe.url);
+    const latency = document.createElement("span");
+    latency.textContent = probe.success ? formatLatency(probe.latency_ms) : probe.error || `HTTP ${probe.status_code}`;
+    row.append(name, latency, ratingNode(probe.success ? "Answered" : "Failed", probe.success ? "good" : "bad"));
+    els.probeList.append(row);
   }
 }
 
@@ -3963,14 +4224,7 @@ async function saveSpeedTestSchedule() {
         retention_days: retentionDays,
       },
     });
-    if (state.speedTestRange === "all" || state.speedTestDays > retentionDays) {
-      state.speedTestRange = "all";
-      state.speedTestDays = retentionDays;
-      state.speedTestHistory = await api(
-        `/api/speedtest/history?days=${state.speedTestDays}`
-      );
-    }
-    await applySpeedTestDefaultRange();
+    await applyDefaultHistoryRange();
     state.config = await api("/api/config");
     renderAll();
     return cadence === "disabled"
@@ -3997,7 +4251,7 @@ async function runSpeedTestNow() {
     const result = await api("/api/speedtest/run", { method: "POST" });
     const [status, history] = await Promise.all([
       api("/api/speedtest/status"),
-      api(`/api/speedtest/history?days=${state.speedTestDays}`),
+      api(`/api/speedtest/history?days=${state.historyDays}`),
     ]);
     state.speedTestStatus = status;
     state.speedTestHistory = history;
@@ -4123,11 +4377,20 @@ function updateControlState() {
   els.openCellIdKey.disabled = busy;
 }
 
+let actionMessageTimer = 0;
+
 function setActionMessage(message, tone) {
-  setText(els.actionMessage, message || "");
-  els.actionMessage.className = "message";
+  // The server words its limits in UTC timestamps; show the local time.
+  setText(
+    els.actionMessage,
+    String(message || "").replace(/\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)/g, (time) => formatDate(time))
+  );
+  els.actionMessage.className = "message toast";
+  window.clearTimeout(actionMessageTimer);
   if (tone) {
     els.actionMessage.classList.add(`message--${tone}`);
+    // Results clear themselves; a message without a tone is still in progress.
+    actionMessageTimer = window.setTimeout(() => setActionMessage("", ""), tone === "error" ? 12000 : 6000);
   }
 }
 
@@ -4146,21 +4409,6 @@ function setTag(element, label, tone = "muted") {
   element.className = `tag tag--${tone}`;
 }
 
-function setTone(element, tone) {
-  element.classList.remove("tone-good", "tone-bad", "tone-warn", "tone-info", "tone-muted");
-  element.classList.add(`tone-${tone || "muted"}`);
-}
-
-function toneFromBoolean(value) {
-  if (value === true) {
-    return "good";
-  }
-  if (value === false) {
-    return "bad";
-  }
-  return "muted";
-}
-
 function toneFromQuality(value) {
   const quality = String(value || "").toLowerCase();
   if (quality === "excellent" || quality === "good") {
@@ -4175,47 +4423,8 @@ function toneFromQuality(value) {
   return "muted";
 }
 
-function toneFromPhase(phase) {
-  if (!phase) {
-    return "muted";
-  }
-  if (phase === "online") {
-    return "good";
-  }
-  if (phase.includes("grace") || phase.includes("cooldown") || phase === "login_needed") {
-    return "warn";
-  }
-  if (phase.includes("error") || phase.includes("failed") || phase.includes("outage")) {
-    return "bad";
-  }
-  return "info";
-}
-
-function booleanLabel(value, truthy, falsy, unknown = "Unknown") {
-  if (value === true) {
-    return truthy;
-  }
-  if (value === false) {
-    return falsy;
-  }
-  return unknown;
-}
-
 function phaseText(value) {
   return value ? humanize(value) : "";
-}
-
-function statusBadge(success, statusCode) {
-  const span = document.createElement("span");
-  span.className = `inline-status inline-status--${toneFromBoolean(success)}`;
-  if (success === true) {
-    span.textContent = statusCode ? `OK ${statusCode}` : "OK";
-  } else if (success === false) {
-    span.textContent = statusCode ? `Failed ${statusCode}` : "Failed";
-  } else {
-    span.textContent = "Unknown";
-  }
-  return span;
 }
 
 function tableCell(value) {
@@ -4291,15 +4500,6 @@ function formatDate(value) {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  });
-}
-
-function formatTime(value) {
-  const date = value instanceof Date ? value : new Date(value);
-  return date.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
   });
 }
 

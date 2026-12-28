@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#111722" />
+    <meta name="theme-color" content="#ffffff" />
     <!-- The server replaces "dev" with the build ID and each ?v= below with a
          hash of the file it names; neither needs bumping by hand. -->
     <meta name="tmhi-build" content="dev" />
@@ -18,813 +18,548 @@
     <link rel="stylesheet" href="/static/styles.css?v=dev" />
   </head>
   <body>
-    <div class="app-shell">
-      <aside class="sidebar" aria-label="Primary">
-        <div class="brand-panel">
-          <img class="brand-mark" src="/static/icon-192.png" alt="" aria-hidden="true" />
-          <div>
-            <p class="eyebrow">TMHI</p>
-            <strong>Control Center</strong>
-          </div>
-        </div>
-
-        <nav class="side-nav" aria-label="Main navigation">
-          <button class="nav-item is-active" type="button" data-view="dashboard">
-            <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4z M13 4h7v4h-7z M13 10h7v10h-7z M4 13h7v7H4z" /></svg>
-            <span class="nav-short" aria-hidden="true">Home</span>
-            <span>
-              <strong>Dashboard</strong>
-              <small>Live status</small>
-            </span>
-          </button>
-          <button class="nav-item" type="button" data-view="stability">
-            <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
-            <span class="nav-short" aria-hidden="true">Stability</span>
-            <span>
-              <strong>Stability</strong>
-              <small>Outages and speed</small>
-            </span>
-          </button>
-          <button class="nav-item" type="button" data-view="devices">
-            <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h13v9H3z M1 18h17 M19 8h4v11h-4z" /></svg>
-            <span class="nav-short" aria-hidden="true">Devices</span>
-            <span>
-              <strong>Devices</strong>
-              <small>Wi-Fi and LAN</small>
-            </span>
-          </button>
-          <button class="nav-item" type="button" data-view="signal">
-            <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M12 2v5 M12 17v5 M2 12h5 M17 12h5" /></svg>
-            <span class="nav-short" aria-hidden="true">Signal</span>
-            <span>
-              <strong>Signal</strong>
-              <small>Aiming and towers</small>
-            </span>
-          </button>
-          <button class="nav-item" type="button" data-view="settings">
-            <svg class="icon nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h9 M17 6h3 M15 4v4 M4 12h3 M11 12h9 M9 10v4 M4 18h11 M19 18h1 M17 16v4" /></svg>
-            <span class="nav-short" aria-hidden="true">Settings</span>
-            <span>
-              <strong>Settings</strong>
-              <small>App and schedules</small>
-            </span>
-          </button>
-        </nav>
-
-        <div class="sidebar-status">
-          <span id="gatewayReachTag" class="tag tag--muted">Detecting</span>
-          <span id="lastRefresh" class="timestamp">Never refreshed</span>
-          <button id="refreshButton" class="button button--primary" type="button">
-            Refresh
-          </button>
-        </div>
-      </aside>
-
-      <div class="main-shell">
-        <header class="topbar">
-          <div class="title-group">
-            <h1 id="gatewayIdentity">Gateway dashboard</h1>
-            <p id="gatewaySubtitle" class="muted">Waiting for gateway telemetry</p>
-          </div>
-          <div class="topbar-actions">
-            <span id="watchdogPhaseTag" class="tag tag--muted">Initializing</span>
-          </div>
-        </header>
-
-        <main class="dashboard">
-          <div id="errorBanner" class="alert alert--hidden" role="status"></div>
-          <div id="actionMessage" class="message" role="status" aria-live="polite"></div>
-
-          <section
-            id="view-dashboard"
-            class="app-view is-active"
-            data-view-panel="dashboard"
-            aria-labelledby="overviewHeading"
-          >
-            <button id="attentionNote" class="attention-note" type="button" data-view="settings" hidden>
-              <span id="attentionText"></span>
-              <strong id="attentionAction"></strong>
-            </button>
-
-            <section class="overview-band">
-              <div class="section-heading">
-                <h2 id="overviewHeading">Overview</h2>
-              </div>
-
-              <div class="metric-grid">
-                <article class="metric-card">
-                  <span>Internet</span>
-                  <strong id="internetMetric">Unknown</strong>
-                  <small id="internetDetail">No check yet</small>
-                </article>
-                <article class="metric-card metric-card--accent">
-                  <span>Signal</span>
-                  <strong id="signalScore">--</strong>
-                  <small id="signalQuality">Unknown</small>
-                </article>
-                <article id="temperatureMetricCard" class="metric-card" hidden>
-                  <span>Temperature</span>
-                  <strong id="temperatureMetric">--</strong>
-                  <small id="temperatureDetail">Not exposed</small>
-                </article>
-                <article class="metric-card">
-                  <span>Uptime</span>
-                  <strong id="uptimeMetric">--</strong>
-                  <small id="uptimeDetail">Gateway runtime</small>
-                </article>
-                <article class="metric-card">
-                  <span>Devices</span>
-                  <strong id="connectedMetric">0</strong>
-                  <small id="connectedDetail">Connected clients</small>
-                </article>
-                <article class="metric-card">
-                  <span>Reboots</span>
-                  <strong id="rebootMetric">0</strong>
-                  <small>Last 24 hours</small>
-                </article>
-                <article class="metric-card metric-card--link" data-view="stability" role="button" tabindex="0" title="Open Stability">
-                  <span>Latest Speed</span>
-                  <strong id="speedMetric">--</strong>
-                  <small id="speedDetail">No tests yet</small>
-                </article>
-              </div>
-            </section>
-
-            <section class="workspace-section radio-stack" aria-labelledby="radioStackHeading">
-              <div class="section-heading">
-                <h2 id="radioStackHeading">LTE and 5G</h2>
-                <div class="section-actions">
-                  <span id="telemetryFreshness" class="timestamp">Waiting for data</span>
-                </div>
-              </div>
-              <div id="radioCards" class="radio-card-grid"></div>
-            </section>
-
-            <section class="workspace-section trends-section" aria-labelledby="trendsHeading">
-              <div class="section-heading">
-                <h2 id="trendsHeading">Signal History</h2>
-                <div class="section-actions telemetry-toolbar">
-                  <span id="telemetryHistoryTag" class="tag tag--muted">Collecting</span>
-                  <div class="segmented-control" aria-label="Telemetry history range">
-                    <button class="segment-button" type="button" data-telemetry-hours="1">1h</button>
-                    <button class="segment-button is-active" type="button" data-telemetry-hours="6">6h</button>
-                    <button class="segment-button" type="button" data-telemetry-hours="24">24h</button>
-                    <button class="segment-button" type="button" data-telemetry-hours="168">7d</button>
-                  </div>
-                </div>
-              </div>
-              <div id="telemetryTrendGrid" class="trend-grid">
-                <article class="chart-panel">
-                  <div class="chart-heading">
-                    <div>
-                      <span>Signal Power</span>
-                      <strong>RSRP</strong>
-                    </div>
-                    <small>dBm</small>
-                  </div>
-                  <div id="rsrpTrendChart" class="telemetry-chart"></div>
-                </article>
-                <article class="chart-panel">
-                  <div class="chart-heading">
-                    <div>
-                      <span>Signal Clarity</span>
-                      <strong>SINR</strong>
-                    </div>
-                    <small>dB</small>
-                  </div>
-                  <div id="sinrTrendChart" class="telemetry-chart"></div>
-                </article>
-                <article class="chart-panel">
-                  <div class="chart-heading">
-                    <div>
-                      <span>Channel Quality</span>
-                      <strong>CQI</strong>
-                    </div>
-                    <small>0-15</small>
-                  </div>
-                  <div id="cqiTrendChart" class="telemetry-chart"></div>
-                </article>
-                <article id="temperatureTrendPanel" class="chart-panel" hidden>
-                  <div class="chart-heading">
-                    <div>
-                      <span>Gateway Thermal</span>
-                      <strong>Temperature</strong>
-                    </div>
-                    <small>C</small>
-                  </div>
-                  <div id="temperatureTrendChart" class="telemetry-chart"></div>
-                </article>
-              </div>
-            </section>
-
-            <section class="workspace-section" aria-labelledby="rebootHeading">
-              <div class="section-heading">
-                <div>
-                  <h2 id="rebootHeading">Reboot Gateway</h2>
-                  <small id="nextRestartNote" class="muted" hidden></small>
-                </div>
-              </div>
-              <div class="button-row reboot-row">
-                <button id="rebootButton" class="button button--danger" type="button">
-                  Request Reboot
-                </button>
-                <label class="check-row check-row--compact">
-                  <input id="forceReboot" type="checkbox" />
-                  <span>Force reboot</span>
-                </label>
-              </div>
-            </section>
-
-            <section class="workspace-section fold-section" aria-labelledby="detailsHeading">
-              <details>
-                <summary>
-                  <strong id="detailsHeading">Details</strong>
-                  <small class="muted">Connection, SIM, and gateway hardware</small>
-                </summary>
-                <dl id="gatewayDetailList" class="detail-list"></dl>
-              </details>
-            </section>
-          </section>
-
-          <section
-            id="view-devices"
-            class="app-view"
-            data-view-panel="devices"
-            aria-labelledby="devicesHeading"
-          >
-            <div class="view-heading">
-              <h2 id="devicesHeading">Devices</h2>
-              <span id="clientCountTag" class="tag tag--muted">0 devices</span>
-            </div>
-
-            <section class="workspace-section" aria-labelledby="wifiHeading">
-              <div class="section-heading">
-                <h2 id="wifiHeading">Wi-Fi Settings</h2>
-              </div>
-
-              <div class="device-control-grid">
-                <div class="summary-panel">
-                  <dl id="wifiDetails" class="detail-list"></dl>
-                </div>
-
-                <fieldset class="tool-group">
-                  <legend>Wi-Fi</legend>
-                  <label class="field">
-                    <span>SSID</span>
-                    <input
-                      id="wifiSsid"
-                      type="text"
-                      maxlength="32"
-                      autocomplete="off"
-                      placeholder="Network name"
-                    />
-                  </label>
-                  <label class="switch-row">
-                    <span>Gateway Wi-Fi radios</span>
-                    <input id="wifiRadioToggle" type="checkbox" />
-                  </label>
-                  <button id="saveWifiButton" class="button button--primary" type="button">
-                    Apply Wi-Fi
-                  </button>
-                </fieldset>
-              </div>
-            </section>
-
-            <section class="workspace-section clients-section" aria-labelledby="clientsHeading">
-              <div class="section-heading">
-                <h2 id="clientsHeading">Connected Devices</h2>
-                <div class="section-actions">
-                  <label class="inline-toggle">
-                    <input id="hidePrivacyAddresses" type="checkbox" />
-                    <span>Hide privacy addresses</span>
-                  </label>
-                  <button id="refreshClientsButton" class="button button--secondary" type="button">
-                    Refresh Clients
-                  </button>
-                  <button id="lookupClientsButton" class="button button--primary" type="button">
-                    Reverse Lookup
-                  </button>
-                </div>
-              </div>
-              <div class="table-wrap">
-                <table class="clients-table">
-                  <thead>
-                    <tr>
-                      <th>Device</th>
-                      <th>IP</th>
-                      <th>IPv6</th>
-                      <th>MAC</th>
-                      <th>Connection</th>
-                      <th>Vendor</th>
-                      <th>Best Guess</th>
-                    </tr>
-                  </thead>
-                  <tbody id="clientTableBody"></tbody>
-                </table>
-              </div>
-            </section>
-          </section>
-
-          <section
-            id="view-stability"
-            class="app-view"
-            data-view-panel="stability"
-            aria-labelledby="stabilityHeading"
-          >
-            <section class="trends-section speed-history-section stability-section" aria-labelledby="stabilityHeading">
-              <div class="section-heading">
-                <div>
-                  <h2 id="stabilityHeading">Connection Stability</h2>
-                  <small id="stabilityCurrentLabel" class="muted">Waiting for gateway data</small>
-                </div>
-                <div class="section-actions">
-                  <span id="stabilityTag" class="tag tag--muted">Loading</span>
-                  <div class="segmented-control" aria-label="Connection history range">
-                    <button class="segment-button" type="button" data-stability-days="7">7d</button>
-                    <button class="segment-button is-active" type="button" data-stability-days="14">14d</button>
-                    <button class="segment-button" type="button" data-stability-days="30">30d</button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="speed-summary-grid stability-summary-grid">
-                <article class="speed-summary-item">
-                  <span>Internet Outages</span>
-                  <strong id="outageCount">--</strong>
-                  <small id="outageCountDetail">Loading</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>Typical Outage</span>
-                  <strong id="outageMedian">--</strong>
-                  <small id="outageMedianDetail">Loading</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>Gateway Restarts</span>
-                  <strong id="restartCount">--</strong>
-                  <small id="restartDetail">Loading</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>Connection Changes</span>
-                  <strong id="connectionChangeCount">--</strong>
-                  <small id="connectionChangeDetail">Loading</small>
-                </article>
-                <!-- Only shown once IPv6 has worked from this install. -->
-                <article id="ipv6Card" class="speed-summary-item ipv6-summary-item" hidden>
-                  <span>IPv6</span>
-                  <strong id="ipv6Status">--</strong>
-                  <small id="ipv6Detail">Loading</small>
-                </article>
-              </div>
-
-              <article class="chart-panel timeline-panel">
-                <div class="chart-heading timeline-heading">
-                  <div>
-                    <span>Drag, click, or use arrow keys</span>
-                    <strong>Timeline</strong>
-                  </div>
-                  <div id="timelineFilters" class="timeline-filters" aria-label="Show or hide event types"></div>
-                </div>
-                <div
-                  id="connectionTimeline"
-                  class="timeline"
-                  tabindex="0"
-                  role="slider"
-                  aria-label="Connection timeline"
-                ></div>
-                <div id="timelineDetail" class="timeline-detail" aria-live="polite"></div>
-              </article>
-
-              <div id="outageCharts" class="stability-grid" hidden>
-                <article class="chart-panel">
-                  <div class="chart-heading">
-                    <div>
-                      <span>When Outages Start</span>
-                      <strong>By Hour of Day</strong>
-                    </div>
-                    <small id="outageHourZone">Gateway time</small>
-                  </div>
-                  <div id="outageHourChart" class="hour-chart"></div>
-                </article>
-                <article class="chart-panel">
-                  <div class="chart-heading">
-                    <div>
-                      <span>How Long They Last</span>
-                      <strong>Outage Lengths</strong>
-                    </div>
-                  </div>
-                  <div id="outageBreakdown" class="bar-list"></div>
-                  <p id="outageDiagnosis" class="privacy-note"></p>
-                </article>
-              </div>
-            </section>
-
-            <section class="trends-section speed-history-section" aria-labelledby="speedHistoryHeading">
-              <div class="section-heading">
-                <div>
-                  <h2 id="speedHistoryHeading">Speed Tests</h2>
-                  <small id="speedTestProfileLabel" class="muted">Loading test size</small>
-                </div>
-                <div class="section-actions">
-                  <span id="speedTestHistoryTag" class="tag tag--muted">Disabled</span>
-                  <button id="speedTestRunButton" class="button button--secondary" type="button">
-                    Run Test Now
-                  </button>
-                </div>
-              </div>
-
-              <div class="speed-summary-grid">
-                <article class="speed-summary-item">
-                  <span>Download</span>
-                  <strong id="speedTestDownload">--</strong>
-                  <small id="speedTestDownloadDetail">No samples yet</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>Upload</span>
-                  <strong id="speedTestUpload">--</strong>
-                  <small id="speedTestUploadDetail">No samples yet</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>Latency</span>
-                  <strong id="speedTestLatency">--</strong>
-                  <small id="speedTestLatencyDetail">Idle sample</small>
-                </article>
-                <article class="speed-summary-item">
-                  <span>History Data</span>
-                  <strong id="speedTestDataUsed">0 MB</strong>
-                  <small id="speedTestDataDetail">Stored locally</small>
-                </article>
-              </div>
-
-              <div class="speed-history-grid">
-                <article class="chart-panel speed-chart-panel">
-                  <div class="chart-heading">
-                    <div>
-                      <span>Measured Throughput</span>
-                      <strong>Download and Upload</strong>
-                    </div>
-                    <div class="segmented-control" aria-label="Speed-test history range">
-                      <button class="segment-button is-active" type="button" data-speedtest-days="1">24h</button>
-                      <button class="segment-button" type="button" data-speedtest-days="7">7d</button>
-                      <button class="segment-button" type="button" data-speedtest-days="30">30d</button>
-                      <button class="segment-button" type="button" data-speedtest-days="all">All</button>
-                    </div>
-                  </div>
-                  <div id="speedTestTrendChart" class="telemetry-chart"></div>
-                  <div id="speedTestDayparts" class="daypart-grid"></div>
-                  <div id="speedTestConnections" class="daypart-grid speed-connection-grid" hidden></div>
-                </article>
-              </div>
-            </section>
-
-            <section class="workspace-section latest-check-section" aria-labelledby="latestCheckHeading">
-              <div class="section-heading">
-                <div>
-                  <h2 id="latestCheckHeading">Internet Checks</h2>
-                  <small id="latestCheckLabel" class="muted">Checked automatically every few seconds</small>
-                </div>
-                <div class="section-actions">
-                  <button id="stabilityCheckButton" class="button button--secondary" type="button">
-                    Check Now
-                  </button>
-                </div>
-              </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Probe</th>
-                        <th>Status</th>
-                        <th>Latency</th>
-                        <th>Detail</th>
-                      </tr>
-                    </thead>
-                    <tbody id="probeTableBody"></tbody>
-                  </table>
-                </div>
-            </section>
-
-            <section class="workspace-section activity-section" aria-labelledby="activityHeading">
-              <div class="section-heading">
-                <div>
-                  <h2 id="activityHeading">Activity</h2>
-                  <small class="muted">Sign-ins, changes, outages and app events</small>
-                </div>
-                <div id="activityFilters" class="segmented-control activity-filters" aria-label="Filter activity"></div>
-              </div>
-              <div id="eventsList" class="event-list"></div>
-            </section>
-          </section>
-
-          <section
-            id="view-signal"
-            class="app-view"
-            data-view-panel="signal"
-            aria-labelledby="aimHeading"
-          >
-            <section class="workspace-section" aria-labelledby="aimHeading">
-              <div class="section-heading">
-                <div>
-                  <h2 id="aimHeading">Live Signal</h2>
-                  <small id="aimUpdatedTag" class="muted">No samples yet</small>
-                </div>
-                <div class="section-actions">
-                  <span id="aimStateTag" class="tag tag--muted">Paused</span>
-                  <button id="aimToggleButton" class="button button--primary button--compact" type="button">
-                    Start Aiming
-                  </button>
-                  <button id="aimResetButton" class="button button--secondary button--compact" type="button">
-                    Reset Session
-                  </button>
-                </div>
-              </div>
-
-              <div class="signal-layout aim-layout">
-                <div id="aimMeter" class="signal-ring" style="--score: 0">
-                  <div>
-                    <strong id="aimMeterValue">--</strong>
-                    <span id="aimMeterLabel">Unknown</span>
-                  </div>
-                </div>
-                <p id="aimSummary" class="signal-summary">
-                  Select Start Aiming to read the gateway every 2 seconds, then move or
-                  rotate it and watch the values respond.
-                </p>
-              </div>
-              <div id="aimMetrics" class="aim-metric-grid"></div>
-              <div id="aimStatusMessage" class="message" role="status" aria-live="polite"></div>
-            </section>
-
-            <section class="workspace-section map-workspace" aria-labelledby="towerMapHeading">
-              <div class="map-canvas-wrap">
-                <div class="section-heading">
-                  <h2 id="towerMapHeading">Tower Map</h2>
-                  <div class="section-actions">
-                    <span id="mapProviderTag" class="tag tag--muted">OpenCellID</span>
-                    <button id="mapRefreshButton" class="button button--primary" type="button">
-                      Refresh Towers
-                    </button>
-                  </div>
-                </div>
-                <div id="towerMap" class="tower-map"></div>
-              </div>
-
-              <aside class="map-panel" aria-labelledby="towerIdentityHeading">
-                <h3 id="towerIdentityHeading">Connected Cell</h3>
-                <dl id="towerIdentityDetails" class="detail-list"></dl>
-
-                <div class="tower-lock-note">
-                  <strong>Tower selection</strong>
-                  <p>
-                    Stock gateway firmware does not expose a supported command for forcing a
-                    specific tower. Use the map to compare cells, then retest after placement
-                    or antenna changes.
-                  </p>
-                </div>
-
-                <div id="mapStatusMessage" class="message" role="status" aria-live="polite"></div>
-              </aside>
-            </section>
-
-            <section class="workspace-section" aria-labelledby="nearbyTowerHeading">
-              <div class="section-heading">
-                <h2 id="nearbyTowerHeading">Nearby Towers</h2>
-                <span id="nearbyTowerCountTag" class="tag tag--muted">0 towers</span>
-              </div>
-              <div class="table-wrap">
-                <table class="tower-table">
-                  <thead>
-                    <tr>
-                      <th>Tower</th>
-                      <th>Radio</th>
-                      <th>Distance</th>
-                      <th>Signal</th>
-                      <th>Accuracy</th>
-                      <th>Samples</th>
-                    </tr>
-                  </thead>
-                  <tbody id="nearbyTowerTableBody"></tbody>
-                </table>
-              </div>
-            </section>
-
-            <section class="workspace-section fold-section" aria-labelledby="mapSettingsHeading">
-              <details>
-                <summary>
-                  <strong id="mapSettingsHeading">Map Center</strong>
-                  <small class="muted">Home location and search radius</small>
-                </summary>
-                <div class="button-row map-location-row">
-                  <button id="useBrowserLocationButton" class="button button--secondary" type="button">
-                    Use Browser Location
-                  </button>
-                  <button id="useGatewayLocationButton" class="button button--secondary" type="button">
-                    Use Gateway Location
-                  </button>
-                </div>
-                <div class="map-form-grid">
-                  <label class="field">
-                    <span>Latitude</span>
-                    <input id="mapLatitude" type="number" min="-90" max="90" step="0.000001" />
-                  </label>
-                  <label class="field">
-                    <span>Longitude</span>
-                    <input id="mapLongitude" type="number" min="-180" max="180" step="0.000001" />
-                  </label>
-                  <label class="field">
-                    <span>Radius km</span>
-                    <input id="mapRadius" type="number" min="0.25" max="100" step="0.05" />
-                  </label>
-                  <button id="saveMapCenterButton" class="button button--primary" type="button">
-                    Save Map Center
-                  </button>
-                </div>
-              </details>
-            </section>
-          </section>
-
-          <section
-            id="view-settings"
-            class="app-view"
-            data-view-panel="settings"
-            aria-labelledby="settingsHeading"
-          >
-            <div class="view-heading">
-              <h2 id="settingsHeading">Settings</h2>
-            </div>
-
-            <div class="settings-grid">
-              <fieldset class="tool-group">
-                <legend>Appearance</legend>
-                <div id="themePicker" class="day-picker theme-picker" role="radiogroup" aria-label="Theme">
-                  <label><input type="radio" name="theme" value="system" /><span>System</span></label>
-                  <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
-                  <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
-                </div>
-              </fieldset>
-
-              <fieldset class="tool-group">
-                <legend>Dashboard Access</legend>
-                <p class="muted">
-                  You sign in with the gateway admin password, and the app keeps it so
-                  reboots work on their own. If you change it on the gateway, sign out
-                  and sign in with the new one.
-                </p>
-                <div class="button-row">
-                  <button id="signOutButton" class="button button--secondary" type="button">
-                    Sign Out
-                  </button>
-                </div>
-              </fieldset>
-
-              <fieldset class="tool-group">
-                <legend>Tower Data</legend>
-                <label class="field">
-                  <span>OpenCellID API key</span>
-                  <input
-                    id="openCellIdKey"
-                    type="password"
-                    autocomplete="off"
-                    placeholder="Optional tower lookup key"
-                  />
-                </label>
-                <div class="button-row">
-                  <button id="saveOpenCellIdButton" class="button button--primary" type="button">
-                    Save Key
-                  </button>
-                  <button id="clearOpenCellIdButton" class="button button--secondary" type="button">
-                    Clear
-                  </button>
-                </div>
-              </fieldset>
-
-              <fieldset class="tool-group">
-                <legend>Support Snapshot</legend>
-                <p class="muted">
-                  A file with the current readings, settings, and recent events for a
-                  support request or to compare later. Passwords, identifiers, and your
-                  location are left out.
-                </p>
-                <div class="button-row">
-                  <button id="downloadSnapshotButton" class="button button--secondary" type="button">
-                    Download Snapshot
-                  </button>
-                </div>
-              </fieldset>
-
-              <fieldset class="tool-group settings-card--wide speed-schedule-panel">
-                <legend>Speed Test History</legend>
-                <div class="speed-settings-grid">
-                  <label class="field">
-                    <span>Automatic test</span>
-                    <select id="speedTestCadence">
-                      <option value="disabled">Off</option>
-                      <option value="every_5_minutes">Every 5 minutes</option>
-                      <option value="every_10_minutes">Every 10 minutes</option>
-                      <option value="every_15_minutes">Every 15 minutes</option>
-                      <option value="every_30_minutes">Every 30 minutes</option>
-                      <option value="hourly">Every hour</option>
-                      <option value="every_6_hours">Every 6 hours</option>
-                      <option value="every_12_hours">Every 12 hours</option>
-                      <option value="daily">Once a day</option>
-                      <option value="weekly">Once a week</option>
-                      <option value="monthly">Once a month</option>
-                    </select>
-                  </label>
-                  <label class="field">
-                    <span>Test size</span>
-                    <select id="speedTestProfile">
-                      <option value="gentle">Gentle - about 12 MB</option>
-                      <option value="standard">Standard - about 30 MB</option>
-                      <option value="accurate">Accurate - about 125 MB</option>
-                      <option value="extended">Extended - about 300 MB</option>
-                      <option value="maximum">Maximum - about 1 GB</option>
-                    </select>
-                  </label>
-                  <label class="field">
-                    <span>Keep history</span>
-                    <select id="speedTestRetention">
-                      <option value="30">30 days</option>
-                      <option value="90">90 days</option>
-                      <option value="180">6 months</option>
-                      <option value="365">1 year</option>
-                      <option value="730" selected>2 years</option>
-                    </select>
-                  </label>
-                </div>
-                <div class="button-row">
-                  <button id="speedTestSaveButton" class="button button--primary" type="button">
-                    Save Speed Settings
-                  </button>
-                </div>
-                <div class="schedule-status">
-                  <strong id="speedTestNextRun">Automatic tests are off</strong>
-                  <span id="speedTestScheduleDetail">Choose a schedule and test size.</span>
-                  <strong id="speedTestUsageEstimate">No scheduled test traffic</strong>
-                  <span id="speedTestUsageWarning">Manual tests still use the selected profile.</span>
-                </div>
-                <p class="privacy-note">
-                  Large tests use reliable 5 MB requests and stream uploads without loading the full test into memory.
-                  Measurement traffic and metadata go to Cloudflare; result history stays in this app's local database.
-                </p>
-              </fieldset>
-
-              <fieldset class="tool-group">
-                <legend>Watchdog</legend>
-                <p id="watchdogNote" class="muted">
-                  Reboots the gateway when the internet stays down.
-                </p>
-                <label class="field">
-                  <span>Checks per hour</span>
-                  <input id="testFrequency" type="number" min="1" max="720" step="1" />
-                </label>
-                <button id="saveSettingsButton" class="button button--primary" type="button">
-                  Save Settings
-                </button>
-              </fieldset>
-
-              <fieldset class="tool-group">
-                <legend>Scheduled Restarts</legend>
-                <div id="restartDays" class="day-picker" role="group" aria-label="Days to restart">
-                  <label><input type="checkbox" value="mon" /><span>Mon</span></label>
-                  <label><input type="checkbox" value="tue" /><span>Tue</span></label>
-                  <label><input type="checkbox" value="wed" /><span>Wed</span></label>
-                  <label><input type="checkbox" value="thu" /><span>Thu</span></label>
-                  <label><input type="checkbox" value="fri" /><span>Fri</span></label>
-                  <label><input type="checkbox" value="sat" /><span>Sat</span></label>
-                  <label><input type="checkbox" value="sun" /><span>Sun</span></label>
-                </div>
-                <label class="field">
-                  <span>Restart at</span>
-                  <input id="restartTime" type="time" value="04:00" required />
-                </label>
-                <button id="saveRestartScheduleButton" class="button button--primary" type="button">
-                  Save Schedule
-                </button>
-                <div class="schedule-status">
-                  <strong id="restartNextRun">Scheduled restarts are off</strong>
-                  <span id="restartScheduleDetail">Choose at least one day to turn them on.</span>
-                </div>
-                <p class="privacy-note">
-                  The internet drops for a few minutes during each restart. One is
-                  skipped if the gateway restarted recently or has reached its daily restart
-                  limit.
-                </p>
-              </fieldset>
-            </div>
-
-            <section class="workspace-section fold-section" aria-labelledby="rawGatewayHeading">
-              <details>
-                <summary>
-                  <strong id="rawGatewayHeading">Raw Gateway Data</strong>
-                  <small class="muted">Every field the gateway API returned, with credentials hidden</small>
-                </summary>
-                <div id="gatewaySections" class="gateway-section-list"></div>
-              </details>
-            </section>
-          </section>
-        </main>
+    <header class="masthead">
+      <strong class="wordmark">Home internet</strong>
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-item is-active" type="button" data-view="path">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M15 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M7 7v5a4 4 0 0 0 4 4h2a4 4 0 0 1 4 1" /></svg>
+          <span>Path</span>
+        </button>
+        <button class="nav-item" type="button" data-view="history">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
+          <span>History</span>
+        </button>
+        <button class="nav-item" type="button" data-view="aim">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M12 2v5 M12 17v5 M2 12h5 M17 12h5" /></svg>
+          <span>Aim</span>
+        </button>
+        <button class="nav-item" type="button" data-view="settings">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h9 M17 6h3 M15 4v4 M4 12h3 M11 12h9 M9 10v4 M4 18h11 M19 18h1 M17 16v4" /></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+      <div class="masthead-end">
+        <span id="lastRefresh" class="note">Loading</span>
+        <button id="refreshButton" class="icon-button" type="button" aria-label="Refresh now" title="Refresh now">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-3-6.7 M21 4v5h-5" /></svg>
+        </button>
       </div>
-    </div>
+    </header>
+
+    <main>
+      <div id="errorBanner" class="alert alert--hidden" role="status"></div>
+
+      <section id="view-path" class="app-view is-active" data-view-panel="path" aria-labelledby="pathHeadline">
+        <h1 id="pathHeadline" aria-live="polite">Checking your connection</h1>
+        <p id="pathDetail" class="lede">&nbsp;</p>
+
+        <div id="pathLine" class="line" role="group" aria-label="Your connection, from the internet to your home">
+            <button class="stop" type="button" data-stop="internet" aria-controls="stop-internet">
+              <i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0 M3 12h18 M12 3c5 5 5 13 0 18 M12 3c-5 5-5 13 0 18" /></svg></i>
+              <b>Internet</b>
+              <small id="internetStopNote">&nbsp;</small>
+            </button>
+            <button class="stretch" type="button" data-stretch="internet" data-stop="internet" aria-label="Internet to tower">
+              <span><b id="internetStretchValue">--</b><small id="internetStretchNote">&nbsp;</small></span>
+            </button>
+            <button class="stop" type="button" data-stop="tower" aria-controls="stop-tower">
+              <i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 10v11 M8 21h8 M9.5 13a4 4 0 1 1 5 0 M6.5 16.500a8 8 0 1 1 11 0" /></svg></i>
+              <b>Tower</b>
+              <small id="towerStopNote">&nbsp;</small>
+            </button>
+            <button class="stretch" type="button" data-stretch="tower" data-stop="tower" aria-label="Tower to gateway">
+              <span><b id="towerStretchValue">--</b><small id="towerStretchNote">&nbsp;</small></span>
+            </button>
+            <button class="stop" type="button" data-stop="gateway" aria-controls="stop-gateway">
+              <i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z M10 17h4" /></svg></i>
+              <b>Gateway</b>
+              <small id="gatewayStopNote">&nbsp;</small>
+            </button>
+            <button class="stretch" type="button" data-stretch="home" data-stop="home" aria-label="Gateway to home">
+              <span><b id="homeStretchValue">--</b><small id="homeStretchNote">&nbsp;</small></span>
+            </button>
+            <button class="stop" type="button" data-stop="home" aria-controls="stop-home">
+              <i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9H4z" /></svg></i>
+              <b>Home</b>
+              <small id="homeStopNote">&nbsp;</small>
+            </button>
+        </div>
+
+        <section id="stop-internet" class="panel" data-stop-panel="internet" aria-labelledby="internetPanelHeading" hidden>
+          <div class="panel-top">
+            <h2 id="internetPanelHeading">Internet</h2>
+            <div class="actions">
+              <button id="stabilityCheckButton" class="button button--secondary" type="button">Check Now</button>
+              <button id="speedTestRunButton" class="button button--primary" type="button">Test Speed</button>
+            </div>
+          </div>
+          <div class="readings">
+              <div class="reading">
+                <span>Download</span>
+                <strong id="speedTestDownload">--</strong>
+                <small id="speedTestDownloadDetail"></small>
+              </div>
+              <div class="reading">
+                <span>Upload</span>
+                <strong id="speedTestUpload">--</strong>
+                <small id="speedTestUploadDetail"></small>
+              </div>
+              <div class="reading">
+                <span>Latency</span>
+                <strong id="speedTestLatency">--</strong>
+                <small id="speedTestLatencyDetail"></small>
+              </div>
+          </div>
+          <p class="note note--split"><span id="speedTestHistoryTag" class="tag">Loading</span><span id="speedTestProfileLabel"></span></p>
+          <h3>Checks <small id="latestCheckLabel"></small></h3>
+          <div id="probeList" class="rows"></div>
+        </section>
+
+        <section id="stop-tower" class="panel" data-stop-panel="tower" aria-labelledby="towerPanelHeading">
+          <div class="panel-top">
+            <h2 id="towerPanelHeading">Tower to gateway <small id="telemetryHistoryTag" hidden></small></h2>
+            <div class="actions">
+              <div class="segmented-control" role="group" aria-label="Signal history range">
+                <button class="segment-button" type="button" data-telemetry-hours="1">1h</button>
+                <button class="segment-button" type="button" data-telemetry-hours="6">6h</button>
+                <button class="segment-button is-active" type="button" data-telemetry-hours="24">24h</button>
+                <button class="segment-button" type="button" data-telemetry-hours="168">7d</button>
+              </div>
+              <button class="button button--primary" type="button" data-view="aim">Aim</button>
+            </div>
+          </div>
+          <div id="telemetryTrendGrid" class="trends">
+              <article>
+                <h3>Clarity <small>SINR</small></h3>
+                <div id="sinrTrendChart" class="trend-chart"></div>
+              </article>
+              <article>
+                <h3>Power <small>RSRP</small></h3>
+                <div id="rsrpTrendChart" class="trend-chart"></div>
+              </article>
+              <article>
+                <h3>Channel quality <small>CQI, of 15</small></h3>
+                <div id="cqiTrendChart" class="trend-chart"></div>
+              </article>
+              <article>
+                <h3>Score <small>Overall</small></h3>
+                <div id="scoreTrendChart" class="trend-chart"></div>
+              </article>
+          </div>
+          <div id="radioCards" class="radios"></div>
+        </section>
+
+        <section id="stop-gateway" class="panel" data-stop-panel="gateway" aria-labelledby="gatewayPanelHeading" hidden>
+          <div class="panel-top">
+            <h2 id="gatewayPanelHeading">Gateway</h2>
+            <div class="actions">
+              <label class="check-row">
+                <input id="forceReboot" type="checkbox" />
+                <span>Ignore the wait and daily limit</span>
+              </label>
+              <button id="rebootButton" class="button button--primary" type="button">Reboot</button>
+            </div>
+          </div>
+          <div class="readings">
+              <div class="reading">
+                <span>Running for</span>
+                <strong id="uptimeMetric">--</strong>
+              </div>
+              <div class="reading">
+                <span>Reboots, last 24 hours</span>
+                <strong id="rebootMetric">--</strong>
+              </div>
+              <div class="reading reading--text">
+                <span>Next scheduled restart</span>
+                <strong id="nextRestartNote">--</strong>
+              </div>
+              <div class="reading" id="temperatureMetricCard" hidden>
+                <span>Temperature</span>
+                <strong id="temperatureMetric">--</strong>
+              </div>
+          </div>
+          <div id="temperatureTrendPanel" hidden>
+            <h3>Temperature</h3>
+            <div id="temperatureTrendChart" class="trend-chart"></div>
+          </div>
+          <details class="fold">
+            <summary>Connection, SIM, and hardware</summary>
+            <dl id="gatewayDetailList" class="detail-list"></dl>
+          </details>
+        </section>
+
+        <section id="stop-home" class="panel" data-stop-panel="home" aria-labelledby="homePanelHeading" hidden>
+          <div class="panel-top">
+            <h2 id="homePanelHeading">Home <small id="clientCountTag"></small></h2>
+            <div class="actions">
+              <button id="refreshClientsButton" class="button button--secondary" type="button">Refresh List</button>
+              <button id="lookupClientsButton" class="button button--primary" type="button">Look Up Makers</button>
+            </div>
+          </div>
+          <div id="clientList" class="rows"></div>
+          <label id="hidePrivacyRow" class="check-row">
+            <input id="hidePrivacyAddresses" type="checkbox" />
+            <span>Hide privacy addresses</span>
+          </label>
+          <div class="wifi">
+            <div>
+              <h3>Wi-Fi</h3>
+              <dl id="wifiDetails" class="detail-list"></dl>
+            </div>
+            <div>
+              <label class="field">
+                <span>Network name</span>
+                <input id="wifiSsid" type="text" maxlength="32" autocomplete="off" />
+              </label>
+              <label class="switch-row">
+                <span>Gateway Wi-Fi radios</span>
+                <input id="wifiRadioToggle" type="checkbox" />
+              </label>
+              <button id="saveWifiButton" class="button button--primary" type="button">Apply Wi-Fi</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="day" aria-labelledby="dayHeading">
+          <div class="panel-top">
+            <h2 id="dayHeading">Last 24 hours</h2>
+            <button class="button button--secondary" type="button" data-view="history">History</button>
+          </div>
+          <div id="dayLanes" class="lanes"></div>
+        </section>
+      </section>
+
+      <section id="view-history" class="app-view" data-view-panel="history" aria-labelledby="historyHeadline">
+        <h1 id="historyHeadline">History</h1>
+        <p id="stabilityCurrentLabel" class="lede">Waiting for gateway data</p>
+        <div class="segmented-control history-range" role="group" aria-label="History range">
+          <button class="segment-button" type="button" data-history-days="7" aria-label="7 days">7d</button>
+          <button class="segment-button is-active" type="button" data-history-days="14" aria-label="14 days">14d</button>
+          <button class="segment-button" type="button" data-history-days="30" aria-label="30 days">30d</button>
+          <button class="segment-button" type="button" data-history-days="90" aria-label="90 days">90d</button>
+          <button class="segment-button" type="button" data-history-days="365" aria-label="1 year">1y</button>
+        </div>
+
+        <div class="readings history-readings">
+              <div class="reading">
+                <span>Time offline</span>
+                <strong id="outageTotal">--</strong>
+                <small id="outageTotalDetail"></small>
+              </div>
+              <div class="reading">
+                <span>Typical outage</span>
+                <strong id="outageMedian">--</strong>
+                <small id="outageMedianDetail"></small>
+              </div>
+              <div class="reading">
+                <span>Gateway restarts</span>
+                <strong id="restartCount">--</strong>
+                <small id="restartDetail"></small>
+              </div>
+              <div class="reading">
+                <span>Connection changes</span>
+                <strong id="connectionChangeCount">--</strong>
+                <small id="connectionChangeDetail"></small>
+              </div>
+              <div class="reading" id="ipv6Card" hidden>
+                <span>IPv6</span>
+                <strong id="ipv6Status">--</strong>
+                <small id="ipv6Detail"></small>
+              </div>
+        </div>
+
+        <section class="panel" aria-labelledby="timelineHeading">
+          <div class="panel-top">
+            <h2 id="timelineHeading">Timeline</h2>
+            <div id="timelineFilters" class="timeline-filters" role="group" aria-label="Show or hide event types"></div>
+          </div>
+          <div
+            id="connectionTimeline"
+            class="timeline"
+            tabindex="0"
+            role="slider"
+            aria-label="Connection timeline"
+          ></div>
+          <div id="speedTestTrendChart" class="trend-chart speed-chart"></div>
+          <div id="timelineDetail" class="timeline-detail" aria-live="polite"></div>
+        </section>
+
+        <section aria-labelledby="speedHeading">
+          <h2 id="speedHeading">Speed by time of day</h2>
+          <div id="speedTestDayparts" class="readings"></div>
+          <div id="speedConnectionsBlock" hidden>
+            <h2>Speed by connection</h2>
+            <div id="speedTestConnections" class="readings"></div>
+          </div>
+          <p id="speedTestDataDetail" class="note"></p>
+        </section>
+
+        <div id="outageCharts" class="pair" hidden>
+          <section class="panel" aria-labelledby="outageHourHeading">
+            <h2 id="outageHourHeading">When outages start <small id="outageHourZone"></small></h2>
+            <div id="outageHourChart" class="hour-chart"></div>
+          </section>
+          <section class="panel" aria-labelledby="outageLengthHeading">
+            <h2 id="outageLengthHeading">How long they last</h2>
+            <div id="outageBreakdown" class="bar-list"></div>
+            <p id="outageDiagnosis" class="note"></p>
+          </section>
+        </div>
+
+        <section aria-labelledby="activityHeading">
+          <div class="panel-top">
+            <h2 id="activityHeading">Activity</h2>
+            <div id="activityFilters" class="segmented-control" role="group" aria-label="Filter activity"></div>
+          </div>
+          <div id="eventsList" class="rows event-list"></div>
+        </section>
+      </section>
+
+      <section id="view-aim" class="app-view" data-view-panel="aim" aria-labelledby="aimHeading">
+        <div class="aim-top">
+          <h1 id="aimHeading"><span id="aimMeterValue">--</span> <span id="aimMeterLabel">Waiting for a reading</span></h1>
+          <div class="actions">
+            <button id="aimResetButton" class="button button--secondary" type="button">Reset Session</button>
+            <button id="aimToggleButton" class="button button--primary" type="button">Start Aiming</button>
+          </div>
+        </div>
+        <p class="lede">Move or turn the gateway a little at a time and wait a few seconds. Clarity matters most.</p>
+        <p class="note note--split"><span id="aimStateTag" class="tag">Paused</span> <span id="aimUpdatedTag">No samples yet</span></p>
+        <div id="aimStatusMessage" class="message" role="status" aria-live="polite"></div>
+        <div id="aimMetrics" class="aim-grid"></div>
+
+        <section class="map-section" aria-labelledby="towerMapHeading">
+          <div class="panel-top">
+            <h2 id="towerMapHeading">Towers around you</h2>
+            <div class="actions">
+              <span id="mapProviderTag" class="tag">OpenCellID</span>
+              <button id="mapRefreshButton" class="button button--primary" type="button">Refresh Towers</button>
+            </div>
+          </div>
+          <div class="map-workspace">
+            <div id="towerMap" class="tower-map"></div>
+            <aside class="panel" aria-labelledby="towerIdentityHeading">
+              <h3 id="towerIdentityHeading">Connected cell</h3>
+              <dl id="towerIdentityDetails" class="detail-list"></dl>
+              <p class="note">The gateway picks its own tower and can't be told to use another. Moving or turning it can change which one it picks.</p>
+              <div id="mapStatusMessage" class="message" role="status" aria-live="polite"></div>
+            </aside>
+          </div>
+        </section>
+
+        <details class="fold">
+          <summary>Nearby towers <small id="nearbyTowerCountTag" class="tag">0 towers</small></summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tower</th>
+                  <th>Radio</th>
+                  <th>Distance</th>
+                  <th>Signal</th>
+                  <th>Accuracy</th>
+                  <th>Samples</th>
+                </tr>
+              </thead>
+              <tbody id="nearbyTowerTableBody"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details class="fold">
+          <summary>Map center <small>Home location and search radius</small></summary>
+          <div class="map-form">
+            <label class="field">
+              <span>Latitude</span>
+              <input id="mapLatitude" type="number" min="-90" max="90" step="0.000001" />
+            </label>
+            <label class="field">
+              <span>Longitude</span>
+              <input id="mapLongitude" type="number" min="-180" max="180" step="0.000001" />
+            </label>
+            <label class="field">
+              <span>Radius in km</span>
+              <input id="mapRadius" type="number" min="0.25" max="100" step="0.05" />
+            </label>
+          </div>
+          <div class="actions">
+            <button id="saveMapCenterButton" class="button button--primary" type="button">Save Map Center</button>
+            <button id="useBrowserLocationButton" class="button button--secondary" type="button">Use Browser Location</button>
+            <button id="useGatewayLocationButton" class="button button--secondary" type="button">Use Gateway Location</button>
+          </div>
+        </details>
+      </section>
+
+      <section id="view-settings" class="app-view" data-view-panel="settings" aria-labelledby="settingsHeading">
+        <h1 id="settingsHeading">Settings</h1>
+        <div class="settings-grid">
+          <fieldset class="tool-group">
+            <legend>Appearance</legend>
+            <div id="themePicker" class="day-picker theme-picker" role="radiogroup" aria-label="Theme">
+              <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+              <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+              <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="tool-group">
+            <legend>Dashboard Access</legend>
+            <p class="muted">
+              You sign in with the gateway admin password, and the app keeps it so
+              reboots work on their own. If you change it on the gateway, sign out
+              and sign in with the new one.
+            </p>
+            <div class="button-row">
+              <button id="signOutButton" class="button button--secondary" type="button">
+                Sign Out
+              </button>
+            </div>
+          </fieldset>
+
+          <fieldset class="tool-group">
+            <legend>Tower Data</legend>
+            <label class="field">
+              <span>OpenCellID API key</span>
+              <input
+                id="openCellIdKey"
+                type="password"
+                autocomplete="off"
+                placeholder="Optional tower lookup key"
+              />
+            </label>
+            <div class="button-row">
+              <button id="saveOpenCellIdButton" class="button button--primary" type="button">
+                Save Key
+              </button>
+              <button id="clearOpenCellIdButton" class="button button--secondary" type="button">
+                Clear
+              </button>
+            </div>
+          </fieldset>
+
+          <fieldset class="tool-group">
+            <legend>Support Snapshot</legend>
+            <p class="muted">
+              A file with the current readings, settings, and recent events for a
+              support request or to compare later. Passwords, identifiers, and your
+              location are left out.
+            </p>
+            <div class="button-row">
+              <button id="downloadSnapshotButton" class="button button--secondary" type="button">
+                Download Snapshot
+              </button>
+            </div>
+          </fieldset>
+
+          <fieldset class="tool-group settings-card--wide">
+            <legend>Speed Tests</legend>
+            <div class="speed-settings-grid">
+              <label class="field">
+                <span>Automatic test</span>
+                <select id="speedTestCadence">
+                  <option value="disabled">Off</option>
+                  <option value="every_5_minutes">Every 5 minutes</option>
+                  <option value="every_10_minutes">Every 10 minutes</option>
+                  <option value="every_15_minutes">Every 15 minutes</option>
+                  <option value="every_30_minutes">Every 30 minutes</option>
+                  <option value="hourly">Every hour</option>
+                  <option value="every_6_hours">Every 6 hours</option>
+                  <option value="every_12_hours">Every 12 hours</option>
+                  <option value="daily">Once a day</option>
+                  <option value="weekly">Once a week</option>
+                  <option value="monthly">Once a month</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Test size</span>
+                <select id="speedTestProfile">
+                  <option value="gentle">Gentle - about 12 MB</option>
+                  <option value="standard">Standard - about 30 MB</option>
+                  <option value="accurate">Accurate - about 125 MB</option>
+                  <option value="extended">Extended - about 300 MB</option>
+                  <option value="maximum">Maximum - about 1 GB</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Keep history</span>
+                <select id="speedTestRetention">
+                  <option value="30">30 days</option>
+                  <option value="90">90 days</option>
+                  <option value="180">6 months</option>
+                  <option value="365">1 year</option>
+                  <option value="730" selected>2 years</option>
+                </select>
+              </label>
+            </div>
+            <div class="button-row">
+              <button id="speedTestSaveButton" class="button button--primary" type="button">
+                Save Speed Settings
+              </button>
+            </div>
+            <div class="schedule-status">
+              <strong id="speedTestNextRun">Automatic tests are off</strong>
+              <span id="speedTestScheduleDetail">Choose a schedule and test size.</span>
+              <strong id="speedTestUsageEstimate">No scheduled test traffic</strong>
+              <span id="speedTestUsageWarning">Manual tests still use the selected profile.</span>
+            </div>
+            <p class="privacy-note">
+              Large tests use reliable 5 MB requests and stream uploads without loading the full test into memory.
+              Measurement traffic and metadata go to Cloudflare; result history stays in this app's local database.
+            </p>
+          </fieldset>
+
+          <fieldset class="tool-group">
+            <legend>Watchdog</legend>
+            <p id="watchdogNote" class="muted">
+              Reboots the gateway when the internet stays down.
+            </p>
+            <label class="field">
+              <span>Checks per hour</span>
+              <input id="testFrequency" type="number" min="1" max="720" step="1" />
+            </label>
+            <button id="saveSettingsButton" class="button button--primary" type="button">
+              Save Settings
+            </button>
+          </fieldset>
+
+          <fieldset class="tool-group">
+            <legend>Scheduled Restarts</legend>
+            <div id="restartDays" class="day-picker" role="group" aria-label="Days to restart">
+              <label><input type="checkbox" value="mon" /><span>Mon</span></label>
+              <label><input type="checkbox" value="tue" /><span>Tue</span></label>
+              <label><input type="checkbox" value="wed" /><span>Wed</span></label>
+              <label><input type="checkbox" value="thu" /><span>Thu</span></label>
+              <label><input type="checkbox" value="fri" /><span>Fri</span></label>
+              <label><input type="checkbox" value="sat" /><span>Sat</span></label>
+              <label><input type="checkbox" value="sun" /><span>Sun</span></label>
+            </div>
+            <label class="field">
+              <span>Restart at</span>
+              <input id="restartTime" type="time" value="04:00" required />
+            </label>
+            <button id="saveRestartScheduleButton" class="button button--primary" type="button">
+              Save Schedule
+            </button>
+            <div class="schedule-status">
+              <strong id="restartNextRun">Scheduled restarts are off</strong>
+              <span id="restartScheduleDetail">Choose at least one day to turn them on.</span>
+            </div>
+            <p class="privacy-note">
+              The internet drops for a few minutes during each restart. One is
+              skipped if the gateway restarted recently or has reached its daily restart
+              limit.
+            </p>
+          </fieldset>
+        </div>
+
+        <details class="fold">
+          <summary>Raw gateway data <small>Every field the gateway returned, with credentials hidden</small></summary>
+          <div id="gatewaySections"></div>
+        </details>
+      </section>
+    </main>
+
+    <div id="actionMessage" class="message toast" role="status" aria-live="polite"></div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <button id="updateButton" class="update-pill" type="button" hidden>

@@ -627,7 +627,7 @@ async def gateway_telemetry_history(
 
 @app.get("/api/connection/history")
 async def connection_history(
-    days: int = Query(default=14, ge=1, le=90),
+    days: int = Query(default=14, ge=1, le=365),
 ) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     since = now - timedelta(days=days)

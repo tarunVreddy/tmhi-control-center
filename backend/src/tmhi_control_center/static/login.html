@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#111722" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Sign In · TMHI Control Center</title>
     <link rel="icon" href="/static/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
@@ -21,19 +21,17 @@
           theme = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
         document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
+        if (theme === "dark") {
+          document.querySelector('meta[name="theme-color"]').content = "#130d2c";
+        }
       })();
     </script>
   </head>
-  <body class="signin-page">
+  <body>
     <main class="signin">
-      <form id="signinForm" class="signin-card" novalidate>
-        <div class="signin-brand">
-          <img class="brand-mark" src="/static/icon-192.png" alt="" aria-hidden="true" />
-          <div>
-            <p class="eyebrow">TMHI</p>
-            <h1>Control Center</h1>
-          </div>
-        </div>
+      <div class="signin-line" aria-hidden="true"><i></i><b></b><i></i><b></b><i></i><b></b><i></i></div>
+      <h1>Home internet</h1>
+      <form id="signinForm" novalidate>
         <label class="field">
           <span>Gateway admin password</span>
           <input

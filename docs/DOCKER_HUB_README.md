@@ -80,14 +80,15 @@ Username: admin
 
 ## Main Features
 
-- Live gateway and internet status dashboard.
+- Live map of the connection, from the internet to your home, that shows which
+  stretch failed during an outage.
 - Cellular signal scoring with RSRP, RSRQ, SINR, RSSI, and bars when available.
-- Separate LTE and 5G NR cards with antenna source, CQI, bandwidth, PCI,
+- Separate LTE and 5G NR details with antenna source, CQI, bandwidth, PCI,
   EARFCN/NR-ARFCN, TAC, cell ID, and eNB/gNB identity when available.
 - SQLite-backed signal history with 1-hour, 6-hour, 24-hour, and 7-day RSRP,
   SINR, and real gateway-temperature charts that are omitted when unavailable.
 - Optional speed history from 5-minute intervals through monthly schedules,
-  with a 24-hour-first chart, three test sizes, and up-front data-use estimates.
+  with a chart of up to a year, several test sizes, and up-front data-use estimates.
 - Gateway model, firmware, uptime, update state, WAN, radio mode, registration,
   roaming, and cellular identity details.
 - Wi-Fi SSID and gateway Wi-Fi radio controls when supported by the gateway API.

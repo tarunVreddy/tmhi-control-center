@@ -4,8 +4,8 @@
   "description": "Local dashboard and control center for supported T-Mobile Home Internet gateways.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d1118",
-  "theme_color": "#111722",
+  "background_color": "#130d2c",
+  "theme_color": "#130d2c",
   "icons": [
     {
       "src": "/static/icon-192.png",
